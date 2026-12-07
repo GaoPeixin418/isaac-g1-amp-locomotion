@@ -7,6 +7,7 @@ venv/
 
 # 日志与训练产物（不要进仓库，太大）
 logs/
+*.log
 runs/
 outputs/
 *.pt
@@ -49,3 +50,12 @@ backup/checkpoints/*
 # 必须像演示视频一样放行进云端。只放行这一个目录，其它 ckpt 仍全部忽略。
 !backup/checkpoints/v23_final_2999/
 !backup/checkpoints/v23_final_2999/*
+# 2026-12-07 放行 B-Omni 最新续训起点（不含大日志文件），防原服务器释放后丢失
+!backup/checkpoints/b_omni_1800/
+!backup/checkpoints/b_omni_1800/model_1800.pt
+!backup/checkpoints/b_omni_1800/env.yaml
+!backup/checkpoints/b_omni_1800/agent.yaml
+!backup/checkpoints/a2_disc_sym_2999/
+!backup/checkpoints/a2_disc_sym_2999/rsl_rl_a2.diff
+!backup/checkpoints/a2_disc_sym_2999/env.yaml
+!backup/checkpoints/a2_disc_sym_2999/agent.yaml

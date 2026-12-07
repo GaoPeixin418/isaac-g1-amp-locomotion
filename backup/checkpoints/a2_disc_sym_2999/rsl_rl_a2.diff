@@ -1,0 +1,88 @@
+diff --git a/rsl_rl/algorithms/ppo_amp.py b/rsl_rl/algorithms/ppo_amp.py
+index 2880860..3d8dac8 100644
+--- a/rsl_rl/algorithms/ppo_amp.py
++++ b/rsl_rl/algorithms/ppo_amp.py
+@@ -12,6 +12,7 @@ from rsl_rl.storage import RolloutStorage, CircularBuffer
+ from rsl_rl.utils import string_to_callable
+ from rsl_rl.algorithms import PPO
+ from rsl_rl.modules.amp import LossType
++from rsl_rl.modules.amp_symmetry import mirror_g1_disc_obs  # PATCHED-AMP-DISC-SYMMETRY
+ 
+ 
+ class PPOAMP(PPO):
+@@ -328,6 +329,9 @@ class PPOAMP(PPO):
+                 rnd_loss = mseloss(predicted_embedding, target_embedding)
+ 
+             # AMP discriminator loss
++            if getattr(self.amp_discriminator, "disc_symmetry", False):
++                disc_obs_batch = torch.cat([disc_obs_batch, mirror_g1_disc_obs(disc_obs_batch)], dim=0)
++                disc_demo_obs_batch = torch.cat([disc_demo_obs_batch, mirror_g1_disc_obs(disc_demo_obs_batch)], dim=0)
+             with torch.no_grad():
+                 disc_obs_batch_normed = self.amp_discriminator.normalize_disc_obs(disc_obs_batch) # [mini_batch_size, disc_obs_steps, disc_obs_dim]
+                 disc_demo_obs_batch_normed = self.amp_discriminator.normalize_disc_obs(disc_demo_obs_batch)
+diff --git a/rsl_rl/modules/amp.py b/rsl_rl/modules/amp.py
+index 4a1ecca..b763002 100644
+--- a/rsl_rl/modules/amp.py
++++ b/rsl_rl/modules/amp.py
+@@ -9,6 +9,7 @@ from enum import Enum
+ from rsl_rl.env import VecEnv
+ from rsl_rl.utils import resolve_nn_activation
+ from rsl_rl.networks import EmpiricalNormalization
++from rsl_rl.modules.amp_symmetry import is_disc_symmetry_enabled, mirror_g1_disc_obs  # PATCHED-AMP-DISC-SYMMETRY
+ 
+ 
+ class LossType(Enum):
+@@ -41,6 +42,9 @@ class AMPDiscriminator(nn.Module):
+         self.task_style_lerp = task_style_lerp
+         self.device = device
+         self.loss_type = loss_type
++        self.disc_symmetry = is_disc_symmetry_enabled()
++        if self.disc_symmetry:
++            print('[AMP] Symmetry-Aware Discriminator ENABLED (AMP_DISC_SYMMETRY=1)')
+         
+         # Discriminator observation normalizer
+         self.disc_obs_normalizer = EmpiricalNormalization(shape=self.disc_obs_dim, until=1e8).to(device)
+@@ -171,23 +175,26 @@ class AMPDiscriminator(nn.Module):
+         with torch.no_grad():
+             self.eval()
+             
+-            # Normalize the input data
+-            disc_obs_reshaped = disc_obs.view(-1, self.disc_obs_dim)  # [num_envs * disc_obs_steps, disc_obs_dim]
+-            normed_disc_obs = self.disc_obs_normalizer(disc_obs_reshaped)
+-            normed_disc_obs = normed_disc_obs.view(-1, self.disc_obs_steps * self.disc_obs_dim)  # [num_envs, disc_obs_steps * disc_obs_dim]
+-        
+-            disc_score = self.forward(normed_disc_obs)  # [num_envs, 1]
+-            
+-            rew = 0
+-            if self.loss_type == LossType.GAN:
+-                prob = 1.0 / (1.0 + torch.exp(-disc_score))
+-                rew = - torch.log(torch.maximum(1-prob, torch.tensor(1e-6, device=self.device)))  # [num_envs, 1]
+-            elif self.loss_type == LossType.LSGAN:
+-                rew =  torch.clamp(1 - (1/4) * torch.square(disc_score - 1), min=0) # [num_envs, 1]
+-            elif self.loss_type == LossType.WGAN:
+-                rew = self.disc_output_normalizer(disc_score) # [num_envs, 1]
+-            else: 
+-                raise ValueError(f"Unknown AMP loss type: {self.loss_type}. Should be 'GAN', 'LSGAN', or 'WGAN'")
++            def _score_and_rew(x_3d: torch.Tensor):
++                x_flat = x_3d.reshape(-1, self.disc_obs_dim)
++                x_norm = self.disc_obs_normalizer(x_flat).reshape(-1, self.disc_obs_steps * self.disc_obs_dim)
++                sc = self.forward(x_norm)
++                if self.loss_type == LossType.GAN:
++                    prob = 1.0 / (1.0 + torch.exp(-sc))
++                    rw = - torch.log(torch.maximum(1 - prob, torch.tensor(1e-6, device=self.device)))
++                elif self.loss_type == LossType.LSGAN:
++                    rw = torch.clamp(1 - (1 / 4) * torch.square(sc - 1), min=0)
++                elif self.loss_type == LossType.WGAN:
++                    rw = self.disc_output_normalizer(sc)
++                else:
++                    raise ValueError(f"Unknown AMP loss type: {self.loss_type}. Should be 'GAN', 'LSGAN', or 'WGAN'")
++                return sc, rw
++
++            disc_score, rew = _score_and_rew(disc_obs)
++            if self.disc_symmetry:
++                disc_score_m, rew_m = _score_and_rew(mirror_g1_disc_obs(disc_obs))
++                disc_score = 0.5 * (disc_score + disc_score_m)
++                rew = 0.5 * (rew + rew_m)
+             
+             style_reward = dt * self.style_reward_scale * rew
+             
