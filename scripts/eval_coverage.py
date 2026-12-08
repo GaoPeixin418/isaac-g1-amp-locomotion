@@ -128,6 +128,10 @@ def main(env_cfg, agent_cfg):
             term.is_heading_env[:] = False
         except Exception:
             pass
+        try:
+            term.is_standing_env[:] = False
+        except Exception:
+            pass
         # 放开限幅，避免 cmd 被 clip 回训练 ranges
         term.cfg.ranges.lin_vel_x = (-2.0, 4.0)
         term.cfg.ranges.lin_vel_y = (-2.0, 2.0)
