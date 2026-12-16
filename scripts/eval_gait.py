@@ -169,7 +169,11 @@ def main(env_cfg, agent_cfg):
             term = base_env.command_manager.get_term("base_velocity")
             term.cfg.resampling_time_range = (1e9, 1e9)
             term.cfg.rel_standing_envs = 0.0
-            print("[INFO] 已关闭 base_velocity 重采样与 standing env")
+            try:
+                term.is_standing_env[:] = False
+            except Exception:
+                pass
+            print("[INFO] 已关闭 base_velocity 重采样与 standing env (含掩码清零)")
         except Exception as exc:
             print(f"[WARN] 关闭指令重采样失败({exc})，将仅依赖每步 pin")
 
