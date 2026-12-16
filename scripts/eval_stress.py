@@ -70,6 +70,8 @@ def main(env_cfg, agent_cfg):
     os.makedirs(args_cli.out, exist_ok=True)
     env_cfg.scene.num_envs = N
     env_cfg.seed = 42
+    # 防止 20 s 回合超时重置污染 1200 步(24 s)的推扰/斜坡数据
+    env_cfg.episode_length_s = 120.0
 
     env = gym.make(args_cli.task, cfg=env_cfg)
     env = RslRlVecEnvWrapper(env, clip_actions=agent_cfg.clip_actions)
@@ -100,7 +102,11 @@ def main(env_cfg, agent_cfg):
         term = base_env.command_manager.get_term("base_velocity")
         term.cfg.resampling_time_range = (1e9, 1e9)
         term.cfg.rel_standing_envs = 0.0
-        print("[INFO] 已关闭 base_velocity 重采样与 standing env", flush=True)
+        try:
+            term.is_standing_env[:] = False
+        except Exception:
+            pass
+        print("[INFO] 已关闭 base_velocity 重采样与 standing env (含掩码清零)", flush=True)
     except Exception as exc:
         print(f"[WARN] 关重采样失败({exc})，将仅依赖每步覆写", flush=True)
 

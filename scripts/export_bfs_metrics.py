@@ -59,11 +59,19 @@ def main():
         ("cond82d_1800", "Cond-82D-1800 (Cond-Only, No-Sym)", "gait_cond82d_1800_sweep11.npz"),
         ("symcamp_1800", "Sym-VCAMP-1800 (Sym+Cond)", "gait_symcamp_1800_sweep11.npz"),
         ("symcamp_3000", "Sym-VCAMP-3000 (Sym+Cond)", "gait_symcamp_3000_sweep11.npz"),
+        ("cond82d_3000", "Cond-82D-3000 (Cond-Only, No-Sym)", "gait_cond82d_3000_sweep11.npz"),
+        ("sym82d_3000", "Sym-82D-3000 (Sym-Only, Uncond)", "gait_sym82d_3000_sweep11.npz"),
+        ("symcamp_s43_1800", "Sym-VCAMP-1800 seed43", "gait_symcamp_s43_1800_sweep11.npz"),
+        ("symcamp_s43_3000", "Sym-VCAMP-3000 seed43", "gait_symcamp_s43_3000_sweep11.npz"),
+        ("symcamp_s44_1800", "Sym-VCAMP-1800 seed44", "gait_symcamp_s44_1800_sweep11.npz"),
     ]
 
     summary_rows = []
     for tag, title, fn in specs:
         p = os.path.join(EVAL_DIR, fn)
+        if not os.path.exists(p):
+            print("SKIP (not yet available):", fn)
+            continue
         d = np.load(p, allow_pickle=True)
         vels = [round(float(v), 2) for v in d["velocities"]]
         T = d["torque"].shape[0]
