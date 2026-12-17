@@ -1,0 +1,6 @@
+tag,flat_push_3d_surv,flat_push_3d_time,flat_push_3d_mae,run_push_extreme_surv,run_push_extreme_time,run_push_extreme_mae,ice_turn_push_surv,ice_turn_push_time,ice_turn_push_mae,rough_gravel_5cm_surv,rough_gravel_5cm_time,rough_gravel_5cm_mae,slope_11deg_surv,slope_11deg_time,slope_11deg_mae,curbs_grid_4cm_surv,curbs_grid_4cm_time,curbs_grid_4cm_mae,overall_surv
+adaptive_symvcamp_2600,91.67,19.28,0.5377,66.67,18.36,0.642,58.33,15.55,0.2674,95.83,20.0,0.1625,100.0,20.0,0.2754,95.83,19.18,0.1578,84.72
+adaptive_symvcamp_3000,91.67,19.15,0.4698,79.17,19.47,0.5241,70.83,15.27,0.3052,100.0,20.0,0.1612,95.83,19.79,0.1204,95.83,19.18,0.1126,88.89
+cond82d_3000_flat,66.67,15.62,0.6192,37.5,16.63,0.7117,0.0,3.65,0.5512,95.83,19.94,0.1459,87.5,19.03,0.1262,87.5,17.9,0.1344,62.5
+sym82d_3000_flat,29.17,11.46,0.5788,25.0,13.75,0.6733,0.0,2.65,0.5234,33.33,13.39,0.1838,58.33,14.91,0.2204,50.0,14.87,0.177,32.64
+symcamp_3000_flat,62.5,15.12,0.5873,29.17,15.45,0.6185,0.0,3.02,0.4758,95.83,19.99,0.1709,83.33,18.62,0.1582,79.17,17.9,0.1142,58.33
