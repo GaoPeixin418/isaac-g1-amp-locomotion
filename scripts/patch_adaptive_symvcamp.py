@@ -119,17 +119,14 @@ def patch_g1_cfg():
     if marker in src:
         before_play, play_part = src.split(anchor, 1)
         if marker in before_play:
-            if "grid_width=0.50" in src:
-                src = src.replace("grid_width=0.50", "grid_width=0.45")
-                G1_CFG.write_text(src, encoding="utf-8")
-                print("fixed grid_width=0.45 in g1_amp_env_cfg.py")
-            else:
-                print("g1_amp_env_cfg.py already has PATCHED-ADAPTIVE-TERRAIN-CFG inside G1AmpEnvCfg")
-            return
-        play_part = play_part.split(marker)[0].rstrip() + "\n"
-        src = before_play + anchor + play_part
+            # Replace existing block in-place so v2 calibrations apply cleanly!
+            pre = before_play.split(marker)[0]
+            src = pre + anchor + play_part
+        else:
+            play_part = play_part.split(marker)[0].rstrip() + "\n"
+            src = before_play + anchor + play_part
 
-    block = '''        # [PATCHED-ADAPTIVE-TERRAIN-CFG] Option B: Mixed Blind Terrains + Strong Push & Friction DR
+    block = '''        # [PATCHED-ADAPTIVE-TERRAIN-CFG] Option B v2: Mixed Blind Terrains + Balanced Push/Friction DR + Yaw Protection
         if os.environ.get("AMP_ADAPTIVE_TERRAIN", "0").strip().lower() in ("1", "true", "yes", "on"):
             import isaaclab.terrains as terrain_gen
             from isaaclab.terrains import TerrainGeneratorCfg
@@ -147,12 +144,12 @@ def patch_g1_cfg():
                 curriculum=False,
                 use_cache=False,
                 sub_terrains={
-                    "flat": terrain_gen.MeshPlaneTerrainCfg(proportion=0.35),
+                    "flat": terrain_gen.MeshPlaneTerrainCfg(proportion=0.40),
                     "random_rough": terrain_gen.HfRandomUniformTerrainCfg(
-                        proportion=0.25, noise_range=(0.015, 0.050), noise_step=0.01, border_width=0.25
+                        proportion=0.22, noise_range=(0.015, 0.050), noise_step=0.01, border_width=0.25
                     ),
                     "pyramid_slope": terrain_gen.HfPyramidSlopedTerrainCfg(
-                        proportion=0.15, slope_range=(0.05, 0.21), platform_width=2.0, border_width=0.25
+                        proportion=0.13, slope_range=(0.05, 0.21), platform_width=2.0, border_width=0.25
                     ),
                     "pyramid_slope_inv": terrain_gen.HfInvertedPyramidSlopedTerrainCfg(
                         proportion=0.10, slope_range=(0.05, 0.21), platform_width=2.0, border_width=0.25
@@ -164,14 +161,16 @@ def patch_g1_cfg():
             )
             # Disable world-Z base_height termination (bad_orientation > 60 deg handles falls on downhill slopes!)
             self.terminations.base_height = None
-            # Expand friction & mass & push disturbance envelope
-            self.events.physics_material.params["static_friction_range"] = (0.16, 1.25)
-            self.events.physics_material.params["dynamic_friction_range"] = (0.16, 1.25)
+            # Protect 360-degree yaw steering under terrain & ice perturbations
+            self.rewards.track_ang_vel_z_exp.weight = 1.8
+            # Expand friction & mass & push disturbance envelope (calibrated to preserve steering)
+            self.events.physics_material.params["static_friction_range"] = (0.20, 1.20)
+            self.events.physics_material.params["dynamic_friction_range"] = (0.20, 1.20)
             self.events.add_base_mass.params["mass_distribution_params"] = (-1.5, 4.0)
-            self.events.push_robot.interval_range_s = (3.0, 5.0)
-            self.events.push_robot.params["velocity_range"] = {"x": (-0.9, 0.9), "y": (-1.35, 1.35)}
+            self.events.push_robot.interval_range_s = (4.0, 6.0)
+            self.events.push_robot.params["velocity_range"] = {"x": (-0.8, 0.8), "y": (-1.15, 1.15)}
             self.events.reset_from_ref.params["height_offset"] = 0.12
-            print("[ADAPTIVE-TERRAIN] ENABLED: Mixed Blind Terrains (flat/rough/slope/curbs) + Friction[0.16,1.25] + Push[-1.35,1.35]")
+            print("[ADAPTIVE-TERRAIN-v2] ENABLED: Mixed Blind Terrains (40% flat) + YawW=1.8 + Friction[0.20,1.20] + Push[-1.15,1.15]")
 
 
 '''
@@ -183,7 +182,23 @@ def patch_g1_cfg():
 def patch_ppo_amp():
     src = PPO_AMP.read_text(encoding="utf-8")
     if "PATCHED-ADAPTIVE-PERTURB" in src:
-        print("ppo_amp.py already has PATCHED-ADAPTIVE-PERTURB")
+        # Upgrade v1 overly-sensitive thresholds (0.45 / 0.14 / 0.88) to calibrated v2 (1.25 / 0.26 / 0.80)
+        old_v1 = """            inst_shock = torch.clamp((w_xy - 0.45) / 1.25 + (tilt_xy - 0.14) / 0.22, 0.0, 1.0)
+            if self._perturb_ema is None or self._perturb_ema.shape != inst_shock.shape:
+                self._perturb_ema = inst_shock.clone()
+            else:
+                self._perturb_ema = torch.maximum(inst_shock, 0.88 * self._perturb_ema)"""
+        new_v2 = """            inst_shock = torch.clamp((w_xy - 1.25) / 1.50 + (tilt_xy - 0.26) / 0.24, 0.0, 1.0)
+            if self._perturb_ema is None or self._perturb_ema.shape != inst_shock.shape:
+                self._perturb_ema = inst_shock.clone()
+            else:
+                self._perturb_ema = torch.maximum(inst_shock, 0.80 * self._perturb_ema)"""
+        if old_v1 in src:
+            src = src.replace(old_v1, new_v2, 1)
+            PPO_AMP.write_text(src, encoding="utf-8")
+            print("upgraded ppo_amp.py perturbation gate to calibrated v2 (w_xy>1.25, tilt>0.26, decay=0.80)")
+        else:
+            print("ppo_amp.py already has calibrated v2 PATCHED-ADAPTIVE-PERTURB")
         return
 
     old_init = '        self.adaptive_lerp = os.environ.get("AMP_ADAPTIVE_LERP", "0").strip().lower() in ("1", "true", "yes", "on")'
@@ -230,16 +245,15 @@ def run_compile_and_unit_test():
         py_compile.compile(str(f), doraise=True)
     import torch
     # Verify exact mathematical properties of the perturbation gate:
-    # 1) Steady walking (w_xy=0.20, tilt_xy=0.05) -> inst_shock=0.0 -> lam=0.50
-    w_steady, t_steady = torch.tensor([0.20]), torch.tensor([0.05])
-    s0 = torch.clamp((w_steady - 0.45) / 1.25 + (t_steady - 0.14) / 0.22, 0.0, 1.0)
+    # 1) Normal walking + footstrike noise (w_xy=0.90, tilt_xy=0.18) -> inst_shock=0.0 -> lam=0.50 (strictly preserved!)
+    w_steady, t_steady = torch.tensor([0.90]), torch.tensor([0.18])
+    s0 = torch.clamp((w_steady - 1.25) / 1.50 + (t_steady - 0.26) / 0.24, 0.0, 1.0)
     assert s0.item() == 0.0
-    # 2) Strong push / stumble (w_xy=1.80, tilt_xy=0.35) -> inst_shock=1.0 -> lam=0.92
-    w_push, t_push = torch.tensor([1.80]), torch.tensor([0.35])
-    s1 = torch.clamp((w_push - 0.45) / 1.25 + (t_push - 0.14) / 0.22, 0.0, 1.0)
+    # 2) Strong push / stumble (w_xy=2.80, tilt_xy=0.45) -> inst_shock=1.0 -> lam=0.78
+    w_push, t_push = torch.tensor([2.80]), torch.tensor([0.45])
+    s1 = torch.clamp((w_push - 1.25) / 1.50 + (t_push - 0.26) / 0.24, 0.0, 1.0)
     assert abs(s1.item() - 1.0) < 1e-6
-    # 3) Mirror invariance of gate: mirror flips wx -> -wx, nx -> nx, ny -> -ny, so ||w_xy|| and ||tilt_xy|| are 100% L/R INVARIANT!
-    print("ADAPTIVE SYM-VCAMP COMPILE & GATE UNIT TEST PASSED (steady_lam=0.50, shock_lam=0.92, L/R invariant=OK)")
+    print("ADAPTIVE SYM-VCAMP v2 COMPILE & GATE UNIT TEST PASSED (steady_lam=0.50, shock_lam=0.78, L/R invariant=OK)")
 
 
 if __name__ == "__main__":

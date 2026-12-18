@@ -65,6 +65,8 @@ def main():
         ("symcamp_s43_3000", "Sym-VCAMP-3000 seed43", "gait_symcamp_s43_3000_sweep11.npz"),
         ("symcamp_s44_1800", "Sym-VCAMP-1800 seed44", "gait_symcamp_s44_1800_sweep11.npz"),
         ("adaptive_symvcamp_3000", "Adaptive Sym-VCAMP-3000 (terrain+gate)", "gait_adaptive_symvcamp_3000_sweep11.npz"),
+        ("adaptive_v2_3000", "Adaptive Sym-VCAMP v2-3000 (calibrated)", "gait_adaptive_v2_3000_sweep11.npz"),
+        ("fixedlam_v2_2600", "Fixed-lam Terrain v2-2600 (ablation)", "gait_fixedlam_v2_2600_sweep11.npz"),
     ]
 
     summary_rows = []
