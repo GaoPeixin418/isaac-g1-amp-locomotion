@@ -35,7 +35,7 @@
 
 ![Unitree G1 仿真步态与连续转向可视化序列](figures/fig0_visual_showcase.png)
 
-*图 1　29 自由度 Unitree G1 在 Isaac Sim 5.1 中的定性步态与连续转向可视化序列：(a) 平地基线 `Sym-VCAMP` 展示自然直立步态与 360°/8 字平滑闭合转向；(b) 经 6 场景盲地形与三维强推训练后的 `Adaptive Sym-VCAMP` 在回归平地后依然完整保留了自然挺拔的类人步态与对称转向能力。*
+*图 1　29 自由度 Unitree G1 在 Isaac Sim 5.1 中的定性步态、连续转向与盲地形强推恢复可视化序列：(a) 平地基线 `Sym-VCAMP` 展示自然直立步态与 360°/8 字平滑闭合转向；(b) 经 6 场景盲地形与三维强推训练后的 `Adaptive Sym-VCAMP` 在回归平地后依然完整保留了自然挺拔的类人步态；(c) `Adaptive Sym-VCAMP` 在 4 cm 离散随机路缘块上连续抵御四次 $\pm 1.30\text{ m/s}$ 侧向强推冲击，受推瞬间迅速跨步摆臂稳住重心并随即恢复自然直立步态。*
 
 ---
 

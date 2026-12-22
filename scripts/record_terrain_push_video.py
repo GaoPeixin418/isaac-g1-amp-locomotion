@@ -15,7 +15,7 @@ parser.add_argument("--checkpoint", type=str, required=True)
 parser.add_argument("--out_mp4", type=str, required=True)
 parser.add_argument("--steps", type=int, default=1200)
 AppLauncher.add_app_launcher_args(parser)
-parser.set_defaults(video=True, headless=True)
+parser.set_defaults(video=True, headless=True, enable_cameras=True)
 args_cli, hydra_args = parser.parse_known_args()
 sys.argv = [sys.argv[0]] + hydra_args
 
@@ -44,13 +44,13 @@ def main(env_cfg, agent_cfg):
     except Exception:
         pass
 
-    # 1x2 arena: starts on rough uneven gravel (±4 cm) bordering gentle pyramid slope!
+    # 1x3 arena: starts on 4cm discrete random curbs + rough gravel + 11 deg pyramid slope!
     env_cfg.scene.terrain.terrain_type = "generator"
     env_cfg.scene.terrain.terrain_generator = TerrainGeneratorCfg(
         size=(12.0, 12.0),
         border_width=10.0,
         num_rows=1,
-        num_cols=2,
+        num_cols=3,
         horizontal_scale=0.1,
         vertical_scale=0.005,
         slope_threshold=0.75,
@@ -58,11 +58,14 @@ def main(env_cfg, agent_cfg):
         seed=42,
         use_cache=False,
         sub_terrains={
+            "curbs": terrain_gen.MeshRandomGridTerrainCfg(
+                proportion=0.34, grid_width=0.45, grid_height_range=(0.025, 0.038), platform_width=2.0
+            ),
             "rough": terrain_gen.HfRandomUniformTerrainCfg(
-                proportion=0.5, noise_range=(0.035, 0.040), noise_step=0.01, border_width=0.25
+                proportion=0.33, noise_range=(0.035, 0.045), noise_step=0.01, border_width=0.25
             ),
             "slope": terrain_gen.HfPyramidSlopedTerrainCfg(
-                proportion=0.5, slope_range=(0.16, 0.18), platform_width=2.0, border_width=0.25
+                proportion=0.33, slope_range=(0.17, 0.20), platform_width=2.0, border_width=0.25
             ),
         },
     )
