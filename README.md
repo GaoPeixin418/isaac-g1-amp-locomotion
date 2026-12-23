@@ -1,250 +1,155 @@
-# Unitree G1 拟人步态走跑控制：AMP + LAFAN1
+# Adaptive Sym-VCAMP: Natural & Perturbation-Resilient Blind Humanoid Locomotion on Unitree G1 (29-DOF)
 
-> *AMP-based Humanoid Locomotion on Unitree G1 with LAFAN1 Reference Motions*
+> **自适应对称等变速度条件对抗运动先验：面向自然步态与复杂盲地形抗扰的人形机器人运动控制**  
+> *Built on NVIDIA Isaac Sim 5.1 / Isaac Lab 2.3 (`legged_lab` + `rsl_rl`) with Zero-Shot Cross-Engine Sim2Sim Verification in MuJoCo*
 
-用 **Adversarial Motion Priors (AMP)** 在宇树 G1 上实现拟人步态的走／跑控制，
-参考动作为 retarget 到 G1 骨架的 **LAFAN1** 动作片段。
+[![Platform](https://img.shields.io/badge/Isaac%20Lab-2.3.2%20%2F%20Isaac%20Sim%205.1-76B900)](https://isaac-sim.github.io/IsaacLab/)
+[![Sim2Sim](https://img.shields.io/badge/Zero--Shot%20Sim2Sim-MuJoCo-0052CC)](#33-zero-shot-cross-engine-sim2sim-isaac-lab-physx--mujoco)
+[![Robot](https://img.shields.io/badge/Robot-Unitree%20G1%20(29--DOF)-9E1B22)](https://www.unitree.com/g1)
+[![Status](https://img.shields.io/badge/Verification-Simulation%20%2B%20Cross--Engine%20Sim2Sim-informational)](#6-scope--limitations)
 
-- **纯仿真项目**（Isaac Sim + Isaac Lab），**未进行 sim2real 部署**；所有对外表述均不声称真机验证。
-- 本页正文记录的是项目早期（2026-10，`amp_4000` 阶段）的**方法选型与对照实验**；
-  该阶段结论基于 6 个离散速度档的确定性 rollout，原始数据与分析脚本均在仓库内，可复现。
-- **当前口径以下方「版本与口径说明」为准**；正文按项目惯例保留原文并附更正块。
-
----
-
-## 版本与口径说明（更新于 2026-11-25）
-
-本页正文撰写于 2026-10-28 的 `amp_4000` 阶段，定位是**方法选型／对照记录**（回答“为什么用 AMP”）。
-正文数字仍然有效，但**不代表当前最终模型的能力**。按项目惯例，正文原文保留，口径差异集中列在下面。
-
-**当前最终模型**：`v2.3-2999`（`model_2999.pt`；权重与配置快照见
-`backup/checkpoints/v23_final_2999/`），**不是**正文 §1 的 `amp_4000`。
-
-| 正文中的早期表述 | 当前口径 |
-|---|---|
-| 开头“全部结论来自 6 个速度档” | 评测已扩展为 **11 档扫描（0.5–3.0 m/s）＋ 连续斜坡 ＋ 外力扰动 ＋ 无裁判 MMD/KS ＋ 指令可行域扫描** |
-| §1 表格 ρ−0.94 / CoT 0.62 / 2.75 / 2.86 / 步频 2.2 倍 | 属 `amp_4000` 阶段“AMP vs PPO / DeepMimic”选型对照数据，仅用于论证方法选型；**不是 `v2.3-2999` 的实测**，不与速度跟随 ρ=0.998 并列使用 |
-| §5 “6 速度档评估” | 逐档结果见 `scripts/analyze_sweep.py`；斜坡／抗推见 `scripts/eval_stress.py` |
-| §6 “终版 λ=0.5（最终交付）”视频 | **主 demo 为 `backup/videos/v23_2999_walk10.mp4`**；按用途选片见 `docs/面试材料-主demo与STAR叙事_2026-11-20.md`（`ft_walk10` 曾被标为“推荐主 demo”，依据已被证伪，不再使用） |
-| §8 第 8 条“任意速度是推论、未测连续斜坡” | **已作废**：11 档与连续斜坡均已测试，并测出 **~0.9 s 滞后** → 当前表述为“定速准、连续变速有滞后”，而非“未测过” |
-| §4 GPU “3090 → 4090” | 实测为 **RTX 4090**；11-20 文档曾记为 4080S，实例期间更换过显卡，以实测为准 |
-
-**当前模型可量化陈述的正面结果**（`v2.3-2999`，同口径／训练量对齐实测）：
-速度跟随 **ρ=0.998、MAE 0.082 m/s**，高速段（≥2.0 m/s）误差 **0.288 → 0.124（−57%）**；
-无裁判自然度 **MMD² −59%、KS −18.6%**，11 档无一恶化；抗推 ≤1.0 m/s **0 跌倒**、恢复 0.6–1.3 s（单次观测，软结论）。
-
-**须先行声明的能力边界**：纯仿真未上真机／
-**常速 @1.0 m/s 仍存在跛行（legAI 51.8%，且随训练加重：1600 iter 34.8% → 3000 iter 51.8%）**／
-碎步短步、全向缺口、连续变速 ~0.9 s 滞后**均未根治**／单 seed、无误差棒。
-“全向”仅可表述为“任意方向**前进**”——实测失效域精确落在 `vx=0` 的纯非前进指令。
-
-**与前沿工作的关系**：2026 年相关工作（如 HuMBLE、Driving the Style 等）指出 AMP 在分布外指令泛化、
-风格信号迁移真机方面的局限；本项目以独立实验量化了其中的指令覆盖缺口 →
-`docs/前沿对标与指令可行域_2026-11-25.md`。数据与结论见 `docs/补证据链结论_2026-11-20.md`、
-`docs/同训练量对比结论_1599vs2999_2026-11-18.md`。
+<p align="center">
+  <img src="docs/figures/fig0_visual_showcase.png" width="96%" alt="Unitree G1 Isaac Sim Showcase" />
+</p>
 
 ---
 
-## 1. 一句话结论
+## 1. Overview & Motivation
 
-在 Unitree G1 上，将风格奖励与任务奖励按 **λ=0.5** 混合，是三组对照中唯一同时满足
-“步态形状接近参考”“可跟随速度指令”“运输能耗较低”三项条件的配置。
-三个极端对照各缺失其中一项，且每种缺失都能落到机制上解释：
+Training a 29-DOF humanoid robot (**Unitree G1**) with **Adversarial Motion Priors (AMP)** from a compact human mocap dataset (**157.2 s LAFAN1**, 30 retargeted clips) without handcrafted gait-shaping penalties exposes **three coupled failure modes** when moving from flat ground to blind uneven terrains and strong 3D external pushes:
 
-| 配置 | 步态形状（duty 秩相关，理想 ≈ −1） | 速度指令跟随 | 能耗 CoT | 结论 |
-|---|---|---|---|---|
-| λ=1.0 纯 PPO | ❌ 高频小碎步，duty 秩相关 **+0.60** | ✅ 低速准，**2.0 m/s 以上崩溃** | ❌ **2.75** | 可跟随指令，但步态形状与能耗偏离参考 |
-| λ=0 纯风格 | ❌ duty 0.9，脚不离地 | ❌ 30 s 只挪 0.1–0.2 m | 1.20 | 风格分高，但位移近乎为零 |
-| DeepMimic | ✅ **−1.00**（比 AMP 更单调） | ❌ **无速度指令接口**，速度由 clip 锁死 | ⚠️ 2.86（低速） | 步态形状最接近参考，但无法响应外部速度指令 |
-| **λ=0.5 AMP** | ✅ **−0.94** | ✅ 全程 0.5–3.0 m/s | ✅ **0.62** | 三项条件同时满足 |
-
-本页正文所处阶段的交付模型：**amp_4000**（checkpoint 阶梯 1000/2000/3000/4000/4999 选出）。
-
-> ⚠️ 更正（2026-11-25，原文保留）：这是**当时的选型结论**；当前最终模型是
-> **`v2.3-2999`（`model_2999.pt`）**，见「版本与口径说明」。
-
-> 三条须同时说明的注解，详见 `docs/技术报告_一页版.md` §2、§5：
-> **① λ=0.5 是 legged_lab 的默认值，不是调出来的** —— 只测了 0 / 0.5 / 1.0 三档，
-> 未扫描 0.3–0.7，因此不声称 0.5 最优。λ 是手设超参，对抗学习不参与它的确定。
-> **② DeepMimic 能走**（关节跟踪误差仅 6.10°），缺的是“速度指令接口”而非速度；
-> 实测只达参考速度 48%–77%，但那是**默认奖励权重下**的观测（姿态 0.50 / 根位置 0.15），
-> 未做权重扫描，属**软结论**，不能算方法的固有缺陷。
-> **③ 真正站得住的是源码级结构差异**：DeepMimic 观测组无 command 项 → 不能响应外部输入。
+1. **Discriminator Mirror Bias (`−14.5%`)**: Even when the actor policy is regularized with mirror loss (single-step equivariance error only `5.97%`), an unconstrained AMP discriminator exhibits a **`−14.5%` reward bias** on exact left-right mirrors (`0.9273 → 0.7930`), continuously teaching the robot to limp.
+2. **Small-Sample Directional Starvation (`88.7%` turning asymmetry)**: Conditioning the discriminator directly on 3D velocity commands `c = (vx, vy, ωz)` without joint symmetry splits sparse turning clips unevenly, causing severe unilateral turning collapse; keeping actual base linear velocity in the discriminator state further causes a velocity-shortcut leak.
+3. **Style–Survival Trade-off on Blind Terrains**: Under mixed uneven terrains (4 cm curbs, 11.3° slopes, 5 cm rough gravel, μ=0.18 ice) and 3D pushes, a static task–style fusion weight `Fixed-λ` either suppresses emergency recovery strides (`λ = 0.50`: `70.5%` survival, `ice = 8.3%`) or degrades flat-ground human naturalness (`λ = 0.78`: `KS_leg12 = 0.288`, `MMD² = 0.1013`; `λ = 0.50`: `KS_leg12 = 0.325`, `MMD² = 0.1304`).
 
 ---
 
-## 2. 问题动机
+## 2. Method: Adaptive Sym-VCAMP
 
-纯 PPO 从零探索得到的步态只能满足“能走”，缺少人类步态的风格特征（步频、摆臂、重心起伏、足端轨迹）。
-本项目的做法是把这一主观质量问题转化为可证伪的量化指标 —— PPO 实测
-**1.5–2.1 Hz 步频 + 0.27–0.74 m 步长**，人类同速度量级为 0.85–1.0 Hz + 0.6–1.5 m，
-即**步频约 2.2 倍、步长 48%**，能耗为 AMP 的 4.4 倍
-（人类参照值为典型量级参照，非精确文献引用值，见 §8 第 5 条）。
+<p align="center">
+  <img src="docs/figures/ppt_fig_system_arch.png" width="96%" alt="Adaptive Sym-VCAMP System Architecture" />
+</p>
 
-AMP 不逐帧跟踪参考动作，而是训练一个 **discriminator（判别器）** 区分策略生成的动作片段与参考动捕片段，
-将其判别输出作为**风格奖励**叠加到任务奖励上。因此不需要 phase 变量、不需要严格对齐时间轴，
-并可保留按速度指令在走／跑之间切换的能力。
+### Core Technical Innovations
 
-```python
-# 源码 rsl_rl/modules/amp.py:203
-return λ * task_reward + (1 - λ) * style_reward   # λ 为「任务」权重，非风格权重
+1. **Shortcut-Free Joint $\mathbb{Z}_2$ Mirror-Equivariant Discriminator (`Sym-VCAMP`)**
+   - **Shortcut-Free 82D Features**: Removes base world height `z` and actual base horizontal velocity `v_xy` from discriminator inputs, keeping 79D local kinematics (`ω_base`, `q`, `dq`, 6 key-body local positions) + 3D velocity command `c = (vx, vy, ωz)`.
+   - **Joint Mirror Operator $\widetilde{\mathcal{M}}(x, c) = (\mathcal{M}_x x, \mathcal{M}_c c)$**: Audited against Isaac Lab **PhysX BFS joint ordering** (6 bilateral leg pairs `(0,1), (3,4), (6,7), (9,10), (13,14), (17,18)`), simultaneously mirroring state and command `(vx, -vy, -ωz)` during training batch augmentation.
+   - **Exact Group-Averaged Inference Reward**: $r^{\text{Sym-VCAMP}}_{\text{style}}(x, c) = \frac{1}{2}[r_D(x,c) + r_D(\mathcal{M}_x x, \mathcal{M}_c c)]$, mathematically reducing discriminator mirror bias to **`0.00%`**.
+
+2. **Local-Ground Height Invariance + Deadzone-Calibrated Perturbation Gate (`Adaptive Gate λ_t`)**
+   - **Local-Ground Relative Z**: Replaces world-frame height references with instantaneous lowest stance-foot height `min(z_left_foot, z_right_foot) - 0.03 m` so slopes and curbs never trigger false height penalties or terminations.
+   - **Proprioceptive Deadzone Gate (Pure Blind IMU)**: Uses only latest-frame angular velocity `||ω_xy||` and yaw-removed torso tilt `||n_xy||` from the 495D proprioceptive history (`5 × [3 ω + 6 rot_tan_norm + 3 cmd + 29 q + 29 dq + 29 a]`):
+     - Calibrated deadzone (`ω_th = 1.25 rad/s`, `Δ_ω = 1.50`, `g_th = 0.26 ≈ 15°`, `Δ_g = 0.24`, exponential memory `γ_m = 0.80`, `λ_t ∈ [0.50, 0.78]`): stays strictly dormant (`λ_t ≡ 0.50`) during normal flat walking to preserve human naturalness, and rapidly ramps to `0.78` upon curb trips, ice slips, or 3D pushes.
+
+<p align="center">
+  <img src="docs/figures/ppt_fig_algorithm_logic.png" width="96%" alt="Algorithm Mechanism and Deadzone Gate Dynamics" />
+</p>
+
+---
+
+## 3. Experimental Results
+
+All core ablations run for **3000 iterations** (4096 parallel envs) with **zero handcrafted gait-shaping penalties** (no symmetry/anti-hop penalty patches) and are evaluated under audited PhysX BFS leg indices.
+
+### 3.1 Flat-Ground 3000-Iter Ablation & 360° Turning Symmetry
+
+| Method (3000 iter, Flat) | Vel Cond | Joint $\mathbb{Z}_2$ Sym | Vel Corr $\rho$ ↑ | `LegAI` ↓ | `WorkAI` ↓ | `@1.0 KS_leg12` ↓ | `@1.0 MMD²` ↓ | 34s CCW/CW 360° Yaw (Gap ↓) | Fig-8 Net Yaw ↓ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `Sym-AMP` | ✗ | ✓ | 0.9956 | **4.00%** | **8.06%** | 0.232 | 0.0465 | $+648.9^\circ / -679.3^\circ$ (4.6%) | $+6.4^\circ$ |
+| `VC-AMP` | ✓ | ✗ | **0.9983** | 7.67% | 10.75% | 0.256 | 0.0445 | $+712.7^\circ / -665.9^\circ$ (6.8%) | $+4.6^\circ$ |
+| **`Sym-VCAMP` (Ours)** | **✓** | **✓** | 0.9977 | 5.27% | 8.18% | **0.220** | **0.0263 (−43%)** | **`+785.3° / −792.7°` (0.94%)** | **`+2.2°`** |
+
+### 3.2 6-Scenario Blind Terrain & 3D Push Benchmark (144 Envs, Static-$\lambda$ Sweep & 2-Seed)
+
+| Method (3000 iter) | 6-Scen Survival ↑ | Flat-Push | Run-Push | Ice ($\mu=0.18$) | Rough ($\pm 4.5$ cm) | Slope ($11.3^\circ$) | Curbs ($\pm 3.8$ cm) | Flat `KS_leg12` ↓ | Flat `KS_all29` ↓ | Flat `MMD²` ↓ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `Sym-VCAMP` (Flat Zero-Shot) | 58.3% | 62.5% | 29.2% | 0.0% | 95.8% | 83.3% | 79.2% | **0.220** | — | **0.0263** |
+| `Fixed-λ = 0.50` (2-Seed Mean) | 70.5% ± 1.7% | 97.9% | 60.4% | 8.3% | 95.8% | 97.9% | 62.5% | 0.325 ± 0.010 | 0.378 ± 0.007 | 0.1304 |
+| `Fixed-λ = 0.78` (Static Upper) | 83.3% | **100.0%** | 54.2% | 50.0% | **100.0%** | **100.0%** | 95.8% | 0.288 | 0.346 | 0.1013 |
+| `Adaptive v1` (Over-Sensitive) | **88.9%** | 91.7% | **79.2%** | **70.8%** | **100.0%** | 95.8% | 95.8% | 0.349 | — | 0.1199 |
+| **`Adaptive Sym-VCAMP v2` (Ours, 2-Seed)** | **`83.0% ± 1.8%`** | **95.8%** | **68.8%** | **39.6% (4.8×)** | **97.9%** | **100.0%** | **`95.8% ± 4.2%`** | **`0.220 ± 0.010`** | **`0.279 ± 0.009`** | **`0.0728`** |
+
+> **Pareto Dominance**: Statically raising `λ` to `0.78` matches terrain survival (`83.3%`), but still degrades flat-ground naturalness (`KS_leg12 = 0.288`, `KS_all29 = 0.346`, `MMD² = 0.1013`). **Adaptive Sym-VCAMP v2** achieves the same top terrain survival (`83.0% ± 1.8%`, `s42 = 84.7%`) while cutting `KS_leg12` by **−23.6%**, whole-body `KS_all29` by **−19.4%**, and `MMD²` by **−28.1%** vs. `Fixed-λ = 0.78`.
+
+<p align="center">
+  <img src="docs/figures/fig4_adaptive_terrain_ablation.png" width="96%" alt="Blind Terrain Survival and Pareto Frontier" />
+</p>
+
+### 3.3 Zero-Shot Cross-Engine Sim2Sim (Isaac Lab PhysX → MuJoCo)
+
+Weights trained in Isaac Lab (PhysX) are deployed **zero-shot** (no fine-tuning, no PD retuning) into the official Unitree G1 29-DOF MuJoCo model (`scene_29dof.xml`):
+
+| Zero-Shot Policy (Isaac → MuJoCo) | Flat `VelMAE` ↓ | `LegAI` ↓ | MuJoCo `KS_leg12` ↓ | Push `1.2 m/s` ↑ | Push `1.8 m/s` ↑ | Extreme `2.1 m/s` ↑ | Ice ($\mu=0.15$) ↑ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `Sym-VCAMP` (Flat Baseline) | 0.075 m/s | 5.02% | **0.279** | 40.0% | 30.0% | 12.5% | **100.0%** |
+| `Fixed-λ = 0.50` (2-Seed Mean) | 0.293 m/s | 2.32% | 0.401 | **100.0%** | **85.0%** | 50.0% | **100.0%** |
+| `Fixed-λ = 0.78` (Static Upper) | **0.053 m/s** | 3.75% | 0.351 | **100.0%** | 70.0% | — | **100.0%** |
+| **`Adaptive Sym-VCAMP v2` (Ours, 2-Seed)** | **`0.072 ± 0.004`** | **`2.14%`** | **`0.292 ± 0.012`** | **`100.0%`** | **`85.0% ± 5.0%`** | **`81.3% (+31.3 pp)`** | **`100.0%`** |
+
+<p align="center">
+  <img src="docs/figures/fig5_mujoco_sim2sim_showcase.png" width="96%" alt="MuJoCo Zero-Shot Push Recovery" />
+</p>
+
+<p align="center">
+  <img src="docs/figures/fig6_mujoco_push_curves.png" width="96%" alt="MuJoCo Push-Strength, 8-Direction Polar Map, and Whole-Body Naturalness" />
+</p>
+
+---
+
+## 4. Repository Structure & Key Deliverables
+
+```text
+isaac-g1-amp-locomotion/
+├── docs/
+│   ├── 论文正文_Adaptive_SymVCAMP.md                          # Complete Chinese academic paper (audited formulas, 26 refs)
+│   ├── 论文正文_Adaptive_SymVCAMP.docx                        # Publication-formatted Word manuscript (7 high-DPI figures)
+│   ├── G1人形机器人行走项目汇报_Adaptive_SymVCAMP.pptx          # 18-slide SJTU academic presentation deck
+│   ├── data/                                                 # Audited CSV summaries (BFS, terrain bench, MuJoCo Sim2Sim & sweeps)
+│   └── figures/                                              # Publication PNG/PDF figures (fig0–fig6 + architecture diagrams)
+├── scripts/
+│   ├── patch_adaptive_symvcamp.py                            # Patches legged_lab & rsl_rl for local-Z & Adaptive Gate
+│   ├── patch_symcamp.py                                      # Patches shortcut-free 82D Sym-VCAMP & joint Z2 mirror
+│   ├── 61_reviewer_ablation_pipeline.sh                      # Automated GPU training + 3-suite eval pipeline
+│   ├── eval_mujoco_sim2sim.py                                # Local CPU zero-shot Isaac Lab -> MuJoCo benchmark
+│   ├── eval_mujoco_push_curves.py                            # Local CPU push-strength, 8-dir polar, freq & whole-body KS sweep
+│   ├── plot_mujoco_push_curves.py                            # Generates Fig 6 (300 DPI PNG/PDF)
+│   ├── generate_ppt_diagrams.py                              # Generates 300 DPI system architecture & algorithm logic diagrams
+│   ├── build_paper_docx.py                                   # Rebuilds publication Word manuscript (.docx)
+│   └── build_g1_ppt.py                                       # Rebuilds 18-slide SJTU presentation (.pptx)
+└── README.md
 ```
 
-## 3. 技术选型
+---
 
-| 项 | 选择 | 理由 |
-|---|---|---|
-| 机器人 | Unitree G1（29 DOF） | 官方已提供 retarget 到 G1 骨架的 LAFAN1 数据，省去重定向环节 |
-| 算法 | AMP（PPO + discriminator 风格奖励） | 支持 velocity command，可做走→跑连续切换 |
-| 参考数据 | LAFAN1（30 段 walk_and_run，总时长 156 s，含走跑过渡） | 官方 retarget 版，含过渡段才能训出连续步态族 |
-| 对照方法 | DeepMimic（逐帧跟踪） | 用来回答“为什么是 AMP 而不是另一条路” |
-| 框架 | `legged_lab` + `rsl_rl`（AMP fork） | AMP 任务带速度指令；DeepMimic 任务为框架原生 |
-| 仿真 | Isaac Sim 5.1.0 + Isaac Lab 2.3.2 | legged_lab 的硬要求；Sim 5.x 必须 Python 3.11 |
+## 5. Quickstart & Reproducibility
 
-## 4. 环境（云端服务器）
-
-| 项 | 值 |
-|---|---|
-| 机器 | 9GPU 云平台租用实例，RTX 3090 24 GB → 后期换 **RTX 4090**；Xeon 8350C（分配 12 核）/ 32 GB 内存 |
-| 系统 | Ubuntu 22.04.4 |
-| 磁盘 | 系统盘 59 GB ＋ **数据盘 200 GB，挂载 `/data`**（环境与数据均存放于此） |
-| conda env | `/data/envs/isaaclab`（Python 3.11.17，torch 2.7+cu128） |
-| 网络 | GitHub / GitHub LFS / HuggingFace / pypi.nvidia.com 实测可访问 |
-
-## 5. 快速复现
-
-> 以下为 `amp_4000` 阶段的复现流程，脚本与参数按当时配置保留；
-> 后续模型与评测脚本的对应关系见 `setup/` 与 `docs/`。
-
+### Local Zero-Shot MuJoCo Sim2Sim Benchmark (CPU, ~3 min)
 ```bash
-# 1) 环境（约 60-90 min，后台跑）
-bash setup/01_install_env.sh
+# 1. Core zero-shot Sim2Sim table (walk, turning, 1.2/1.8 m/s pushes, mu=0.15 ice)
+python scripts/eval_mujoco_sim2sim.py
 
-# 2) legged_lab + rsl_rl(AMP fork) + G1 模型与参考动作
-bash setup/02_install_legged_lab.sh
-
-# 3) 参考动作体检（关节限位/骨盆高度/速度区间/突变帧）
-python scripts/verify_motion.py --dir ./motions/lafan1
-
-# 4) 训练 AMP（4096 envs × 5000 iter，约 2.9 s/iter）
-python scripts/rsl_rl/train.py --task LeggedLab-Isaac-AMP-G1-v0 --headless --num_envs 4096
-
-# 5) 6 速度档评估（三模型并排）
-bash setup/11_run_all_evals.sh
-
-# 6) 录终版视频
-bash setup/14_single_video.sh
+# 2. Push-strength (0.6-2.1 m/s), 8-direction polar map, frequency & whole-body KS sweep
+python scripts/eval_mujoco_push_curves.py
+python scripts/plot_mujoco_push_curves.py
 ```
 
-对照实验脚本：`setup/13_finish_ppo.sh`（λ=1.0 PPO 基线）、
-`setup/16_train_deepmimic.sh` + `setup/18_eval_dm.sh`（DeepMimic 同源对照）。
-
-## 6. 目录结构
-
-```
-g1-amp-locomotion/
-├── setup/          服务器安装、训练、评估与录像脚本
-├── scripts/        远程操作、数据体检、进度监控、步态量化分析（本地纯 numpy，不需 Isaac Sim）
-├── docs/           过程文档、技术报告与面试材料（按日期与主题组织）
-├── data/           数据集下载脚本
-├── backup/
-│   ├── videos/     演示视频（已入库）
-│   ├── eval_out/   量化评测原始数据（npz / csv，已入库）
-│   └── server/     服务器快照（体积大，.gitignore 排除）
-└── tmp/            临时命令输出（.gitignore 排除）
+### Rebuild Paper Manuscript & Presentation Deck
+```bash
+python scripts/build_paper_docx.py
+python scripts/generate_ppt_diagrams.py
+python scripts/build_g1_ppt.py
 ```
 
-目录内容随项目推进持续扩充，具体以仓库当前文件树为准。
+---
 
-### 演示视频
+## 6. Scope & Limitations
 
-在 GitHub 上点链接即可用页面自带播放器查看（仓库内 mp4 支持在线播放）。
+- **Simulation + Cross-Engine Verification**: All training is performed in **Isaac Sim 5.1 / Isaac Lab 2.3 (PhysX)**, with zero-shot dynamics generalization verified in **MuJoCo**. Physical Unitree G1 hardware (**Sim2Real**) deployment has not yet been conducted.
+- **Ongoing Work**: Completing the midpoint static ablation (`Fixed-λ = 0.65`), 3-seed statistical expansion, and adding yaw-command centrifugal feedforward compensation to fully decouple agile high-speed turning from torso tilt gating.
 
-> ⚠️ **录制条件说明**：现有视频中的指令是随机的 —— 录制使用原版 `play.py`，未固定指令：
-> 每 10 秒重采样一次速度，且全部 env 跟随随机航向。因此画面中机器人会忽快忽慢、走走转转。
-> **这是录制方式造成的，不是策略缺陷**：固定指令下的稳态振荡实测 CV 仅 0.07–0.25，
-> 中高速档落在人类量级内。固定指令版见 `setup/20_video_pinned.sh`
-> （产出 6 档并排 + 单机匀速 1.2 m/s）。
->
-> ⚠️ 更正（2026-11-25，原文保留）：下表为 `amp_4000` 阶段的**选型／对照**视频；
-> **当前主 demo 为 `backup/videos/v23_2999_walk10.mp4`**，按用途选片见「版本与口径说明」。
+---
 
-| 视频 | 内容 |
-|---|---|
-| [**▶ 终版 λ=0.5（最终交付）**](backup/videos/amp_model_4000.mp4) | 4 个机器人，随机速度／航向指令 |
-| [**▶ 终版单机视角**](backup/videos/amp_4000_single.mp4) | 单个机器人，便于看步态细节 |
-| [**▶ λ=1.0 纯 PPO 对照**](backup/videos/ppo_baseline.mp4) | 高频小碎步，2.0 m/s 以上崩溃 |
-| [**▶ λ=0 纯风格对照**](backup/videos/style_only_lerp0.mp4) | 风格分 0.98，但几乎无位移 |
-| [**▶ DeepMimic 对照**](backup/videos/deepmimic_debug.mp4) | 步态形状接近参考，位置逐渐落后 |
-| [checkpoint 对照 amp_model_2000](backup/videos/amp_model_2000.mp4) | 速度跟踪最好、步态拟人度最低 |
-| [PPO 单机视角](backup/videos/ppo_baseline_single.mp4) | 便于看清小碎步 |
+## Acknowledgements
 
-## 7. 文档索引
-
-**对外交付材料**
-- [`docs/技术报告_一页版.md`](docs/%E6%8A%80%E6%9C%AF%E6%8A%A5%E5%91%8A_%E4%B8%80%E9%A1%B5%E7%89%88.md) —— 一页讲完：方法、实验、结果、选型、边界
-- [`docs/面试Q&A.md`](docs/%E9%9D%A2%E8%AF%95Q%26A.md) —— 20+ 道题的回答要点与追问预案，含 30/60 秒讲稿
-
-**实验与推导**
-- [`docs/步态量化对比与模型选型.md`](docs/%E6%AD%A5%E6%80%81%E9%87%8F%E5%8C%96%E5%AF%B9%E6%AF%94%E4%B8%8E%E6%A8%A1%E5%9E%8B%E9%80%89%E5%9E%8B.md) —— 五档 checkpoint 阶梯、三条趋势线、选型论证
-- [`docs/AMP_vs_PPO对照实验.md`](docs/AMP_vs_PPO%E5%AF%B9%E7%85%A7%E5%AE%9E%E9%AA%8C.md) —— λ 三档消融，回答“AMP 比 PPO 好在哪”
-- [`docs/AMP_vs_DeepMimic对照实验.md`](docs/AMP_vs_DeepMimic%E5%AF%B9%E7%85%A7%E5%AE%9E%E9%AA%8C.md) —— 同源对照 + 源码级论证
-- [`docs/公平对比方法论与遗留问题.md`](docs/%E5%85%AC%E5%B9%B3%E5%AF%B9%E6%AF%94%E6%96%B9%E6%B3%95%E8%AE%BA%E4%B8%8E%E9%81%97%E7%95%99%E9%97%AE%E9%A2%98.md) —— 能力边界矩阵、速度匹配对照、主观质量评价的可证伪化、遗留问题清单
-- [`docs/训练曲线分析.md`](docs/%E8%AE%AD%E7%BB%83%E6%9B%B2%E7%BA%BF%E5%88%86%E6%9E%90.md) —— 训练过程的判读与一次结论更正
-- [`docs/量化评估结果.md`](docs/%E9%87%8F%E5%8C%96%E8%AF%84%E4%BC%B0%E7%BB%93%E6%9E%9C.md) —— 早期评估结果
-
-**过程记录**
-- [`docs/PROGRESS.md`](docs/PROGRESS.md) —— 进度看板
-- [`docs/开发日志.md`](docs/%E5%BC%80%E5%8F%91%E6%97%A5%E5%BF%97.md) —— 按时间追加的踩坑记录（现象→排查→真凶→规律）
-- [`docs/决策清单与专业判断.md`](docs/%E5%86%B3%E7%AD%96%E6%B8%85%E5%8D%95%E4%B8%8E%E4%B8%93%E4%B8%9A%E5%88%A4%E6%96%AD.md) —— 哪些是自己的判断、AI 帮做了什么
-- [`docs/技术路线与AMP原理.md`](docs/%E6%8A%80%E6%9C%AF%E8%B7%AF%E7%BA%BF%E4%B8%8EAMP%E5%8E%9F%E7%90%86.md) —— 原理推导
-- [`docs/今日工作报告_2026-10-19.md`](docs/%E4%BB%8A%E6%97%A5%E5%B7%A5%E4%BD%9C%E6%8A%A5%E5%91%8A_2026-10-19.md)、[`docs/建仓库与Git备份.md`](docs/%E5%BB%BA%E4%BB%93%E5%BA%93%E4%B8%8EGit%E5%A4%87%E4%BB%BD.md)
-
-## 8. 结论边界与已知局限
-
-1. **仅仿真，不声称 sim2real**：不涉及任何真机验证。
-2. **AMP 核心实现非本项目编写**：使用 `legged_lab` + `rsl_rl` 的 AMP 实现，
-   判别器／AMP 缓冲／奖励混合逻辑均未改动。本项目的工作为对齐实验条件、设计对照、
-   编写量化评估脚本与结果归因。
-3. **数值为单次观测**：单次评估、无多 seed 重复；差异不显著时只表述为“综合最优”，不使用“显著优于”。
-4. **训练步数不完全对等**（PPO 2500 / DeepMimic 3000 / AMP 4000–5000），主动说明，不作过度归因。
-5. **人类参照值为典型量级参照**，非精确文献引用值；秩相关、速度误差、CoT 三项不依赖外部文献。
-6. **保留错误与更正记录**：λ 语义写反、步长公式多乘 2，均在文档中保留原文并附更正块，不静默修改。
-7. **λ=0.5 为 `legged_lab` 默认值，非调参结果**：仅测试 0 / 0.5 / 1.0 三档，
-   未扫描 0.3–0.7，故不声称最优。λ 是手设超参，对抗学习不参与其确定
-   （对抗学习决定“风格信号从何而来”，不决定“两类信号的配比”）。
-8. **已作废条目（原文保留）**：“‘任意速度’目前是推论，不是实测：只测了 6 个离散档，
-   未测中间值、未做过连续斜坡指令。”
-
-   > ⚠️ **本条已作废（2026-11-25）**：11 档扫描与连续斜坡指令**均已执行**
-   > （见 `docs/补证据链结论_2026-11-20.md`）。当前结论改为：**定速档跟踪准确，
-   > 但速度指令连续变化时存在 ~0.9 s 系统滞后**（恒速 MAE 0.068 vs 变速 0.315）。
-   > 因此“任意速度”仍需加限定，但理由由“未测过”变为“已测出滞后”。
-
-### 结论强度分档
-
-| 结论 | 强度 | 依据 |
-|---|---|---|
-| DeepMimic 观测组无速度指令 → 不能响应外部输入 | **硬** | 源码级确定，不受调参影响 |
-| DeepMimic 只跑到参考速度 48%–77% | **软** | 默认奖励权重下的观测，权重未扫描 |
-| λ=0 会被 exploit（风格分 0.98 却原地不动） | **硬** | 实测 + 判别器输入设计可解释 |
-| λ=0.5 优于两个极端 | **硬** | 实测 |
-| λ=0.5 是最优值 | **无证据** | 未扫描中间值 |
-
-## 9. 术语与指标定义
-
-本页出现的符号与缩写统一定义如下；同一符号在不同语境下的含义已显式区分。
-指标的计算口径与原始数据见 §7 所列文档及 `backup/eval_out/`。
-
-| 符号／缩写 | 定义 | 说明 |
-|---|---|---|
-| λ | 任务奖励权重，`r = λ·r_task + (1−λ)·r_style` | 手设超参；`legged_lab` 默认 0.5。见 §2 源码行 |
-| “duty 秩相关”（§1 表格） | 支撑占比（duty factor）与指令速度之间的 **Spearman 秩相关** | 理想 ≈ −1，用于判断步态形状是否随速度单调变化；**与下方速度跟随 ρ 不是同一统计量** |
-| ρ（速度跟随，“版本与口径说明”） | 指令速度 `v_cmd` 与实测速度 `v_act` 的 **Pearson 相关系数** | 仅刻画单调性，不反映绝对误差；绝对误差看 MAE |
-| duty factor | 单足支撑时长占步态周期的比例 | 又称“支撑占比” |
-| CoT | Cost of Transport，运输能耗 = 机械功 /(mg·距离) | 无量纲；人类典型量级 ≈ 0.2 |
-| legAI | 左右腿出力不对称指数 | 用于量化跛行，数值越低越对称；逐档结果见 `docs/同训练量对比结论_1599vs2999_2026-11-18.md` |
-| MMD² / KS | 最大均值差异（平方）／ Kolmogorov–Smirnov 统计量 | **无裁判**自然度指标：rollout 关节角分布 vs LAFAN1 参考分布，越低越接近；不依赖训练所得判别器 |
-| MAE | 速度跟随平均绝对误差（m/s） | 与 ρ 互补，ρ 高不代表误差小 |
-| CV | 变异系数（标准差／均值） | 描述固定指令下的稳态速度振荡 |
-| 风格分 0.98 | 判别器对生成片段判为参考动作的输出均值 | 属判别器自评，存在 exploit 风险（λ=0 时风格分高但无位移） |
+Built upon [Isaac Lab](https://isaac-sim.github.io/IsaacLab/), `legged_lab`, `rsl_rl`, Unitree G1 29-DOF models, and the [LAFAN1](https://github.com/ubisoft/ubisoft-laforge-animation-dataset) motion capture dataset.
