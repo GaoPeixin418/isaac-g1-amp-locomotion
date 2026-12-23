@@ -1,0 +1,33 @@
+model,angle_deg,push_mps,survival_pct,trials
+Flat Sym-VCAMP,0,1.5,100.0,6
+Flat Sym-VCAMP,45,1.5,100.0,6
+Flat Sym-VCAMP,90,1.5,50.0,6
+Flat Sym-VCAMP,135,1.5,33.3,6
+Flat Sym-VCAMP,180,1.5,100.0,6
+Flat Sym-VCAMP,225,1.5,83.3,6
+Flat Sym-VCAMP,270,1.5,66.7,6
+Flat Sym-VCAMP,315,1.5,100.0,6
+Fixed-lam v2 (s42),0,1.5,100.0,6
+Fixed-lam v2 (s42),45,1.5,100.0,6
+Fixed-lam v2 (s42),90,1.5,83.3,6
+Fixed-lam v2 (s42),135,1.5,83.3,6
+Fixed-lam v2 (s42),180,1.5,100.0,6
+Fixed-lam v2 (s42),225,1.5,100.0,6
+Fixed-lam v2 (s42),270,1.5,83.3,6
+Fixed-lam v2 (s42),315,1.5,100.0,6
+Adaptive v2 (s42),0,1.5,100.0,6
+Adaptive v2 (s42),45,1.5,100.0,6
+Adaptive v2 (s42),90,1.5,100.0,6
+Adaptive v2 (s42),135,1.5,100.0,6
+Adaptive v2 (s42),180,1.5,100.0,6
+Adaptive v2 (s42),225,1.5,100.0,6
+Adaptive v2 (s42),270,1.5,100.0,6
+Adaptive v2 (s42),315,1.5,100.0,6
+Adaptive v2 (s43),0,1.5,100.0,6
+Adaptive v2 (s43),45,1.5,100.0,6
+Adaptive v2 (s43),90,1.5,83.3,6
+Adaptive v2 (s43),135,1.5,83.3,6
+Adaptive v2 (s43),180,1.5,100.0,6
+Adaptive v2 (s43),225,1.5,100.0,6
+Adaptive v2 (s43),270,1.5,100.0,6
+Adaptive v2 (s43),315,1.5,100.0,6

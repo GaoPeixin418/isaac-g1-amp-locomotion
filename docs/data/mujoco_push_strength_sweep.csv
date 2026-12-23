@@ -1,0 +1,25 @@
+model,push_mps,survival_pct,trials
+Flat Sym-VCAMP,0.6,100.0,8
+Flat Sym-VCAMP,0.9,87.5,8
+Flat Sym-VCAMP,1.2,25.0,8
+Flat Sym-VCAMP,1.5,12.5,8
+Flat Sym-VCAMP,1.8,25.0,8
+Flat Sym-VCAMP,2.1,12.5,8
+Fixed-lam v2 (s42),0.6,100.0,8
+Fixed-lam v2 (s42),0.9,100.0,8
+Fixed-lam v2 (s42),1.2,100.0,8
+Fixed-lam v2 (s42),1.5,87.5,8
+Fixed-lam v2 (s42),1.8,62.5,8
+Fixed-lam v2 (s42),2.1,50.0,8
+Adaptive v2 (s42),0.6,100.0,8
+Adaptive v2 (s42),0.9,100.0,8
+Adaptive v2 (s42),1.2,100.0,8
+Adaptive v2 (s42),1.5,100.0,8
+Adaptive v2 (s42),1.8,87.5,8
+Adaptive v2 (s42),2.1,75.0,8
+Adaptive v2 (s43),0.6,100.0,8
+Adaptive v2 (s43),0.9,100.0,8
+Adaptive v2 (s43),1.2,100.0,8
+Adaptive v2 (s43),1.5,87.5,8
+Adaptive v2 (s43),1.8,75.0,8
+Adaptive v2 (s43),2.1,87.5,8
