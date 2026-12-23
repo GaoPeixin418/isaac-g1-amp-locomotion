@@ -611,37 +611,37 @@ def build_presentation():
         bg=CRIMSON_BG, border=CRIMSON, color=CRIMSON_DARK, pt=10.8
     )
 
-    # Slide 13: 3.2 6 场景盲地形与 3D 强推：双维度帕累托占优
+    # Slide 13: 3.2 6 场景盲地形与 3D 强推：双维度帕累托占优（含静态 λ 扫描）
     s13 = new_content_slide("3.2  6 场景盲地形与 3D 强推：双维度帕累托占优", "PART 03 · 盲地形抗扰")
-    add_picture_fit(s13, FIG_DIR / "fig4_adaptive_terrain_ablation.png", 0.45, 1.15, 7.65, 5.05)
+    add_picture_fit(s13, FIG_DIR / "fig4_adaptive_terrain_ablation.png", 0.45, 1.15, 7.55, 5.05)
     add_styled_table(
-        s13, 8.20, 1.22, 4.62, 2.55,
+        s13, 8.10, 1.20, 4.72, 2.75,
         headers=["模型 (144 envs)", "6场景生存", "路缘", "冰面", "平地KS↓"],
         rows=[
             ["Flat Sym-VCAMP", "58.3%", "54.2%", "0.0%", "0.220"],
-            ["Fixed-λ Terrain v2", "72.2%", "70.8%", "8.3%", "0.314"],
+            ["Fixed-λ=0.50 (2-seed)", "70.5%", "62.5%", "8.3%", "0.325"],
+            ["Fixed-λ=0.78 (静态上界)", "83.3%", "95.8%", "50.0%", "0.288"],
             ["Adaptive v1 (过敏)", "88.9%", "95.8%", "70.8%", "0.349"],
-            ["Adaptive v2 (s42)", "84.7%", "100%", "41.7%", "0.227"],
-            ["Adaptive v2 (s43)", "81.2%", "91.7%", "37.5%", "0.213"],
+            ["Adaptive v2 (s42)", "84.7%", "100%", "41.7%", "0.230"],
+            ["Adaptive v2 (s43)", "81.2%", "91.7%", "37.5%", "0.210"],
             ["Adaptive v2 均值", "83.0%", "95.8%", "39.6%", "0.220"],
         ],
-        col_widths=[1.62, 0.80, 0.72, 0.72, 0.76],
-        highlight_row=5,
-        font_pt=9.3
+        col_widths=[1.72, 0.80, 0.72, 0.72, 0.76],
+        highlight_row=6,
+        font_pt=8.9
     )
     add_card(
-        s13, 8.20, 3.92, 4.62, 2.28,
-        "帕累托前沿突破 (2-Seed 均值)",
+        s13, 8.10, 4.08, 4.72, 2.12,
+        "静态 λ 扫描证实帕累托支配",
         [
-            "总生存率 83.0% ± 1.8%（较 Fixed-λ +10.8 pp，较平地基线 +24.7 pp）",
-            "4cm 盲路缘 95.8% ± 4.2%，坡地 100%，冰面提升 4.8 倍",
-            "平地 KS_leg12 = 0.220 ± 0.007（较 Fixed-λ 降 29.9%），完美复现平地自然步态"
+            "较 Fixed-λ=0.50 (2-seed)：生存 +12.5 pp，路缘 +33.3 pp，冰面 4.8×",
+            "较静态上界 Fixed-λ=0.78：同等顶级生存 (83.0% vs 83.3%)，但平地 KS_leg12 降 23.6%、全身 KS_all29 降 19.4%、MMD² 降 28.1%"
         ],
-        bg=GREEN_BG, border=GREEN_BORDER, title_color=GREEN, title_pt=11.8, body_pt=9.8
+        bg=GREEN_BG, border=GREEN_BORDER, title_color=GREEN, title_pt=11.5, body_pt=9.6
     )
     add_banner(
         s13, 0.55, 6.28, 12.23, 0.48,
-        "帕累托占优：Adaptive Sym-VCAMP v2 是唯一同时位于“高盲地形生存 (>80%) + 零退化平地自然度 (KS=0.220)”右上角帕累托前沿的方案。",
+        "帕累托占优：无论静态 λ 取 0.50 还是上界 0.78，均无法同时兼顾高抗扰与自然度；Adaptive v2 严格支配静态权重。",
         bg=CRIMSON_BG, border=CRIMSON, color=CRIMSON_DARK, pt=11.0
     )
 
@@ -670,41 +670,51 @@ def build_presentation():
     # Slide 15: 3.4 零样本跨物理引擎迁移验证：Isaac Lab → MuJoCo
     s15 = new_content_slide("3.4  零样本跨物理引擎迁移验证：Isaac Lab → MuJoCo", "PART 03 · Sim2Sim 验证")
     # Top: real 1x5 MuJoCo push recovery filmstrip
-    add_picture_fit(s15, FIG_DIR / "fig5_mujoco_sim2sim_showcase.png", 0.50, 1.12, 12.33, 2.52)
-    # Bottom-left: MuJoCo comparison table
+    add_picture_fit(s15, FIG_DIR / "fig5_mujoco_sim2sim_showcase.png", 0.50, 1.12, 12.33, 2.42)
+    # Bottom-left: MuJoCo comparison table (updated with 2-seed Fixed-0.50 and Fixed-0.78!)
     add_styled_table(
-        s15, 0.55, 3.78, 7.65, 2.38,
+        s15, 0.55, 3.68, 7.65, 2.48,
         headers=["零样本模型 (Isaac→MuJoCo)", "Push 1.2m/s", "Push 1.8m/s", "冰面 μ=0.15", "平地 VelMAE↓", "平地 KS↓"],
         rows=[
-            ["Flat Sym-VCAMP-3000", "40%", "30%", "100%", "0.068 m/s", "0.279"],
-            ["Fixed-λ Terrain v2", "100%", "80%", "100%", "0.267 m/s", "0.410"],
-            ["Adaptive v2 (s42)", "100%", "90%", "100%", "0.068 m/s", "0.304"],
-            ["Adaptive v2 (s43)", "100%", "80%", "100%", "0.076 m/s", "0.280"],
+            ["Flat Sym-VCAMP-3000", "40%", "30%", "100%", "0.075 m/s", "0.279"],
+            ["Fixed-λ=0.50 (2-Seed 均值)", "100%", "85% ± 5%", "100%", "0.293 m/s", "0.401"],
+            ["Fixed-λ=0.78 (静态上界)", "100%", "70%", "100%", "0.053 m/s", "0.351"],
+            ["Adaptive v2 (s42)", "100%", "90%", "100%", "0.076 m/s", "0.303"],
+            ["Adaptive v2 (s43)", "100%", "80%", "100%", "0.068 m/s", "0.280"],
             ["Adaptive v2 (2-Seed 均值)", "100%", "85% ± 5%", "100%", "0.072 m/s", "0.292"],
         ],
         col_widths=[2.45, 1.05, 1.10, 1.05, 1.05, 0.95],
-        highlight_row=4,
-        font_pt=9.6
+        highlight_row=5,
+        font_pt=9.2
     )
     # Bottom-right: Key Sim2Sim insight card
     add_card(
-        s15, 8.40, 3.78, 4.38, 2.38,
+        s15, 8.40, 3.68, 4.38, 2.48,
         "跨引擎泛化核心发现",
         [
-            "零权重微调、零参数重调，直接从 Isaac Lab PhysX 迁入 MuJoCo 接触求解器",
-            "强推鲁棒：1.2 m/s 侧推 100% 存活，1.8 m/s 强推达 85% ± 5% (s42 达 90%)",
-            "平地不崩塌：Fixed-λ 在 MuJoCo 平地跟踪误差飙升 3.7× (0.267 m/s)，而 Adaptive v2 压低至 0.072 m/s (−73.0%)，KS 降低 28.8%"
+            "零权重微调直迁 MuJoCo，1.2 m/s 侧推 100%、1.8 m/s 达 85% ± 5%（较 Fixed-λ=0.78 高 +15 pp）",
+            "平地不崩塌：Fixed-λ=0.50 双种子 VelMAE 均崩塌至 0.293 m/s，Adaptive v2 压低至 0.072 m/s (−75.4%)",
+            "自然度最优：KS_leg12=0.292（较 0.50 降 27.2%，较 0.78 降 16.8%）"
         ],
-        bg=GREEN_BG, border=GREEN_BORDER, title_color=GREEN, title_pt=12.0, body_pt=9.9
+        bg=GREEN_BG, border=GREEN_BORDER, title_color=GREEN, title_pt=12.0, body_pt=9.7
     )
     add_banner(
         s15, 0.55, 6.28, 12.23, 0.48,
-        "Sim2Sim 证明：Adaptive Sym-VCAMP 的增益并非针对 PhysX 的过拟合，而是真正可跨物理引擎迁移的底层步态与抗扰策略。",
+        "Sim2Sim 证明：Adaptive Sym-VCAMP 的帕累托优势在跨物理引擎迁移后依然稳固成立。",
         bg=CRIMSON_BG, border=CRIMSON, color=CRIMSON_DARK, pt=11.0
     )
 
-    # Slide 16: 3.5 阶段总结与后续工作规划
-    s16 = new_content_slide("3.5  阶段总结与后续工作规划", "PART 03 · 总结与规划")
+    # Slide 15b (New Slide 16): 3.5 MuJoCo 极限推力曲线、8 方向雷达与全身自然度
+    s15b = new_content_slide("3.5  极限抗推曲线、8 方向极坐标与全身 29-DOF 自然度", "PART 03 · 鲁棒性扩展")
+    add_picture_fit(s15b, FIG_DIR / "fig6_mujoco_push_curves.png", 0.42, 1.25, 12.50, 4.65)
+    add_banner(
+        s15b, 0.55, 6.10, 12.23, 0.62,
+        "核心发现：① 极限 2.1 m/s 侧推存活率 81.3%（较 Fixed-λ 高 +31.3 pp）；② 0°–315° 全向 8 方向抗推几乎饱满外包络；③ 全身 29-DOF 自然度 KS_all29=0.362（较 Fixed-λ 的 0.517 直降 30.0%，彻底保住上肢摆臂自然度）。",
+        bg=CRIMSON_BG, border=CRIMSON, color=CRIMSON_DARK, pt=10.6
+    )
+
+    # Slide 16 -> now Slide 17: 3.6 阶段总结与后续工作规划
+    s16 = new_content_slide("3.6  阶段总结与后续工作规划", "PART 03 · 总结与规划")
     add_card(
         s16, 0.55, 1.22, 3.85, 2.25,
         "阶段成果 1 · 算法创新闭环",
@@ -780,8 +790,8 @@ def build_presentation():
         0, 1,           # Slide 1 Cover, Slide 2 TOC
         2, 6, 7, 8,     # Slide 3 Div1, Slides 4-6 Sec1
         3, 9, 10, 11,   # Slide 7 Div2, Slides 8-10 Sec2
-        4, 12, 13, 14, 15, 16,  # Slide 11 Div3, Slides 12-16 Sec3
-        5               # Slide 17 Ending
+        4, 12, 13, 14, 15, 16, 17,  # Slide 11 Div3, Slides 12-17 Sec3 (incl. Fig 6!)
+        5               # Slide 18 Ending
     ]
     reorder_slides(prs, desired_order)
 

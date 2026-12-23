@@ -305,7 +305,9 @@ def main():
         ("Sym-82D-3000 (Flat)", "backup/checkpoints/sym82d_s42_3000/model_2999.pt"),
         ("Cond-82D-3000 (Flat)", "backup/checkpoints/cond82d_s42_3000/model_2999.pt"),
         ("Sym-VCAMP-3000 (Flat)", "backup/checkpoints/symcamp_s42_3000/model_2999.pt"),
-        ("Fixed-lam Terrain v2-3000", "backup/checkpoints/fixedlam_v2_s42_3000/model_2999.pt"),
+        ("Fixed-lam 0.50 Terrain v2 (s42)", "backup/checkpoints/fixedlam_v2_s42_3000/model_2999.pt"),
+        ("Fixed-lam 0.50 Terrain v2 (s43)", "backup/checkpoints/fixedlam_v2_s43_3000/model_2999.pt"),
+        ("Fixed-lam 0.78 Terrain v2 (s42)", "backup/checkpoints/fixedlam078_s42_3000/model_2999.pt"),
         ("Adaptive Sym-VCAMP v2 (s42)", "backup/checkpoints/adaptive_v2_s42_3000/model_2999.pt"),
         ("Adaptive Sym-VCAMP v2 (s43)", "backup/checkpoints/adaptive_v2_s43_3000/model_2999.pt"),
     ]
