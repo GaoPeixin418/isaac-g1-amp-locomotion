@@ -1,0 +1,330 @@
+\documentclass[letterpaper, 10 pt, journal, twoside]{IEEEtran}
+
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{cite}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\markboth{IEEE Robotics and Automation Letters. Preprint Version. Accepted Month, Year}
+{Gao: Adaptive Sym-VCAMP for Blind Humanoid Locomotion}
+
+\title{Adaptive Sym-VCAMP: Symmetry-Equivariant Velocity-Conditioned Adversarial Motion Priors for Blind Humanoid Locomotion}
+
+\author{Peixin Gao%
+\thanks{Peixin Gao is with Shanghai Jiao Tong University, Shanghai, China.}%
+\thanks{Supplementary video and code: \url{https://github.com/GaoPeixin418/isaac-g1-amp-locomotion}.}%
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Adversarial Motion Priors (AMP) enable phase-free humanoid locomotion conditioned on external velocity commands. However, when trained from a compact, asymmetric human motion-capture dataset and deployed on blind uneven terrains under strong external pushes, standard AMP exhibits three coupled failure modes: (i) an unconstrained discriminator amplifies dataset asymmetry into a persistent gait bias even when the policy uses a mirror loss; (ii) unconditional discriminators blur distinct velocity modes, whereas naive velocity conditioning suffers from unilateral turning collapse under sparse turning clips and velocity-shortcut leakage; and (iii) static task--style reward weights force a hard trade-off between flat-ground human naturalness and perturbation recovery.
+
+We propose \textbf{Adaptive Sym-VCAMP}, a unified blind locomotion framework requiring zero handcrafted symmetry or anti-hopping penalty patches. First, we construct a shortcut-free 82-D velocity-conditioned discriminator that removes actual base linear velocity and enforces exact involutive $\mathbb{Z}_2$ mirror equivariance jointly on state--command pairs via training augmentation and inference group averaging. Second, we introduce local stance-foot height invariance together with a deadzone-calibrated, proprioceptive perturbation-aware style gate $\lambda_t \in [0.50, 0.78]$ driven solely by torso angular velocity and yaw-removed tilt. On the 29-DOF Unitree G1 (157.2\,s LAFAN1 mocap), a complete $2\times2$ flat-ground ablation shows that \texttt{Sym-VCAMP} reduces the 1.0\,m/s lower-body human-distribution distance to $\mathrm{KS}_{\mathrm{leg12}}=0.220$ and $\mathrm{MMD}^2=0.0280$ ($-66.5\%$ vs.\ \texttt{AMP-Base}, $-40.8$--$43.2\%$ vs.\ single-module ablations) with a $1.2\%$ left/right $360^\circ$ turning gap. Across a 6-scenario blind terrain and 3-D push benchmark (144 envs), \texttt{Adaptive Sym-VCAMP} (3 seeds) achieves $81.9\%\pm2.0\%$ survival ($97.2\%\pm3.9\%$ on 4\,cm curbs, $4.3\times$ on $\mu=0.18$ ice vs.\ $\lambda=0.50$) while breaking through the flat-ground naturalness ceiling shared by all tested static weights $\lambda\in\{0.50,0.65,0.78\}$ ($\mathrm{KS}_{\mathrm{leg12}}=0.228\pm0.015$ vs.\ $\ge0.289$; $\mathrm{MMD}^2=0.0689\pm0.0019$ vs.\ $\ge0.0983$). Zero-shot transfer from Isaac Lab (PhysX) to MuJoCo preserves this advantage: $100\%$ survival on $\pm1.2$\,m/s pushes and $\mu=0.15$ ice, $83.3\%\pm4.7\%$ on $\pm1.8$\,m/s pushes ($81.3\%$ at $\pm2.1$\,m/s), and $\mathrm{KS}_{\mathrm{leg12}}=0.297\pm0.013$ vs.\ $0.351$--$0.401$ for static weights.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Humanoid robotics, reinforcement learning, adversarial motion priors, symmetry equivariance, blind locomotion.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\IEEEPARstart{H}{umanoid} robots operating in unstructured environments must combine natural, energy-efficient human-like gaits with strong resilience to uneven terrains and external pushes~\cite{gu2025survey,radosavovic2024science}. Model-free deep reinforcement learning (RL) has demonstrated impressive blind-terrain locomotion~\cite{gu2024denoising,li2025ijrr}, yet pure task-reward optimization with handcrafted shaping terms often yields crouched, stiff, or high-cadence motions. Conversely, frame-tracking methods such as DeepMimic~\cite{peng2018deepmimic} reproduce individual clips accurately but rely on explicit phase variables that restrict continuous velocity and steering commands.
+
+Adversarial Motion Priors (AMP)~\cite{peng2021amp} address this limitation by learning a discriminator that turns a reference motion distribution into a phase-free style reward fused with the task reward. While AMP and its extensions are widely used for legged and humanoid control~\cite{peng2022ase,tessler2023calm,escontrela2022amp}, applying AMP with a compact mocap dataset (a few minutes) on blind uneven terrains exposes three coupled bottlenecks:
+\begin{enumerate}
+    \item \textbf{Discriminator Mirror Bias:} Standard open-source bipedal RL stacks follow~\cite{abdolhosseini2019sym,mittal2024sym} by applying a mirror loss only to the actor policy while leaving the discriminator unconstrained. Our offline audit reveals that even when the actor's single-step equivariance error is only $5.97\%$, an unconstrained discriminator scores exact left--right mirrors $14.5\%$ lower than originals, systematically driving asymmetric gaits. Adding handcrafted torque- or work-asymmetry penalties $|W_L-W_R|$ risks inducing zero-effort standing hacks.
+    \item \textbf{Modal Aliasing and Directional Starvation:} An unconditional discriminator $D(x)$ mixes straight walking, turning, and running on one boundary. Directly conditioning on velocity commands $D(x,c)$ splits limited turning clips unevenly, triggering unilateral turning collapse; retaining actual base horizontal velocity in $x$ further lets the discriminator shortcut on $\|c_{xy}-v_{xy}^{\mathrm{act}}\|$ instead of limb kinematics.
+    \item \textbf{Style--Survival Conflict on Blind Terrains:} Under mixed terrains and 3-D pushes, a static weight $\lambda$ forces a rigid compromise: moderate $\lambda$ restricts protective recovery steps, whereas higher static $\lambda$ boosts survival only at the cost of degrading flat-ground naturalness.
+\end{enumerate}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/fig0_visual_showcase.pdf}
+    \caption{Qualitative Unitree G1 (29-DOF) locomotion in Isaac Sim 5.1. (a) Flat baseline \texttt{Sym-VCAMP} executing upright walking and smooth $360^\circ$/figure-8 turns. (b) \texttt{Adaptive Sym-VCAMP} preserves natural flat-ground posture after mixed blind-terrain training. (c) Blind 4\,cm discrete curb traversal under four alternating $\pm1.30$\,m/s lateral pushes with rapid recovery back to upright walking.}
+    \label{fig:showcase}
+\end{figure*}
+
+Our main contributions are summarized as follows:
+\begin{itemize}
+    \item \textbf{Diagnostic Audit \& Five-Dimensional Protocol:} We introduce an evaluation suite covering offline discriminator mirror bias, PhysX breadth-first-search (BFS) audited bilateral leg symmetry, human-distribution naturalness (KS and unbiased $\mathrm{MMD}^2$), untruncated $360^\circ$ steering, a 6-scenario blind terrain benchmark (144 envs), and zero-shot Isaac Lab $\to$ MuJoCo Sim2Sim transfer.
+    \item \textbf{Shortcut-Free Joint $\mathbb{Z}_2$-Equivariant \texttt{Sym-VCAMP}:} By removing base horizontal velocity from discriminator inputs and applying exact involutive $\mathbb{Z}_2$ reflection jointly to states and commands in both training and inference, \texttt{Sym-VCAMP} eliminates discriminator mirror bias ($-14.5\%\to0\%$) and achieves $1.2\%$ left/right turning symmetry without handcrafted gait-shaping penalties.
+    \item \textbf{Deadzone-Calibrated Perturbation Gate (\texttt{Adaptive Sym-VCAMP}):} Combined with local stance-foot height invariance, a pure-proprioceptive deadzone gate modulates $\lambda_t$ online. Across a 3-point static-$\lambda$ sweep ($\lambda\in\{0.50,0.65,0.78\}$) and 3 random seeds, it breaks the static-weight naturalness ceiling in both Isaac Lab and MuJoCo, while transparently documenting coupling with sustained high-rate turning.
+\end{itemize}
+
+\section{Related Work}
+
+\subsection{AMP and Expressive Humanoid Imitation}
+Recent whole-body humanoid imitation systems—including H2O~\cite{he2024h2o}, OmniH2O~\cite{he2024omnih2o}, ExBody/ExBody2~\cite{cheng2024exbody,ji2024exbody2}, HumanPlus~\cite{fu2024humanplus}, MaskedMimic~\cite{tessler2024maskedmimic}, and ASAP~\cite{he2025asap}—achieve impressive whole-body agility on hardware, but typically rely on multi-hour mocap libraries, explicit trajectory tracking, or offline dynamics alignment. In contrast, AMP~\cite{peng2021amp} and its skill-embedding extensions (ASE~\cite{peng2022ase}, CALM~\cite{tessler2023calm}, robot AMP~\cite{escontrela2022amp,tang2024humanmimic}) learn a phase-free style reward from distribution matching. We address the orthogonal regime of compact mocap ($\sim$2.6\,min) with continuous 3-D velocity conditioning, resolving directional starvation and velocity-shortcut leakage.
+
+\subsection{Bilateral Symmetry in Legged RL}
+Exploiting sagittal-plane $\mathbb{Z}_2$ symmetry improves sample efficiency and gait balance. Abdolhosseini et al.~\cite{abdolhosseini2019sym} compared augmentation, symmetric architectures, and mirror losses; MorphoSymm~\cite{ordonez2023morphosymm} and Mittal et al.~\cite{mittal2024sym} formalized group-equivariant RL for legged robots. However, AMP introduces a \emph{learned} reward model that inherits dataset asymmetry if left unconstrained. We demonstrate that enforcing equivariance jointly on discriminator state--command pairs is necessary for both symmetric forces and balanced turning.
+
+\subsection{Blind Terrain Robustness and Style--Task Trade-offs}
+Recent humanoid RL frameworks such as Humanoid-Gym~\cite{gu2024humanoidgym}, denoising world models~\cite{gu2024denoising}, parkour learning~\cite{zhuang2024parkour,liao2024berkeley}, and versatile bipedal RL~\cite{li2025ijrr} demonstrate strong blind-terrain traversal and Sim2Sim/Sim2Real transfer. When combining mocap priors with disturbances, prior work generally uses fixed style weights or staged recovery controllers~\cite{wu2023amp,tang2024humanmimic}. Our static-$\lambda$ sweep shows that no fixed weight achieves both top blind-terrain survival and uncompromised flat-ground naturalness, motivating our continuous IMU-driven deadzone gate.
+
+\section{Method}
+
+\subsection{Velocity-Conditioned Humanoid AMP Formulation}
+We formulate blind locomotion of the 29-DOF Unitree G1 as a POMDP $\mathcal{M}=(\mathcal{S},\mathcal{O},\mathcal{A},P,r,\gamma)$. At 50\,Hz control step $t$, the actor $\pi_\theta(a_t\mid o_t,c_t)$ receives only a 5-frame proprioceptive history $o_t\in\mathbb{R}^{495}$ ($5\times99$): local base angular velocity $\omega_{\mathrm{base}}\in\mathbb{R}^3$, yaw-removed 6-D tangent--normal orientation (\texttt{root\_local\_rot\_tan\_norm}, first and third columns of the local rotation matrix), velocity command $c_t=[v_x^{\mathrm{cmd}},v_y^{\mathrm{cmd}},\omega_z^{\mathrm{cmd}}]^\top\in\mathbb{R}^3$, joint positions $q_t\in\mathbb{R}^{29}$, joint velocities $\dot{q}_t\in\mathbb{R}^{29}$, and previous actions $a_{t-1}\in\mathbb{R}^{29}$. No vision or height-map input is used. Actions $a_t\in\mathbb{R}^{29}$ set target joint offsets executed by a 200\,Hz PD controller.
+
+Training uses PPO with a fused task--style reward:
+\begin{equation}
+    r_t = \lambda_t\, r_t^{\mathrm{task}} + (1 - \lambda_t)\, r_t^{\mathrm{style}},
+    \label{eq:total_rew}
+\end{equation}
+where $r_t^{\mathrm{task}}$ contains standard exponential linear/angular velocity tracking and basic smoothness/orientation regularization, with \textbf{zero} handcrafted symmetry or anti-hopping penalty patches. The discriminator $D_\phi$ minimizes the LSGAN loss with expert-side R1 gradient penalty~\cite{peng2021amp}:
+\begin{equation}
+\begin{aligned}
+    \mathcal{L}_D(\phi) &= \mathbb{E}_{(x,c)\sim p_{\mathcal{D}}}\!\left[(D_\phi(x,c)-1)^2\right] \\
+    &\quad + \mathbb{E}_{(x,c)\sim p_{\pi}}\!\left[(D_\phi(x,c)+1)^2\right] \\
+    &\quad + w_{\mathrm{gp}}\,\mathbb{E}_{(x,c)\sim p_{\mathcal{D}}}\!\left[\|\nabla_{(x,c)}D_\phi(x,c)\|_2^2\right],
+\end{aligned}
+\label{eq:lsgan}
+\end{equation}
+yielding the non-negative style reward:
+\begin{equation}
+    r^{\mathrm{style}}(x,c) = \max\!\left(0,\; 1 - 0.25\big(D_\phi(x,c)-1\big)^2\right).
+    \label{eq:rstyle}
+\end{equation}
+
+\subsection{Sym-VCAMP: Shortcut-Free Joint $\mathbb{Z}_2$-Equivariant Discriminator}
+
+\subsubsection{Velocity Conditioning Without Shortcut Leakage}
+We prepend the 3-D velocity condition $c_t=(v_x,v_y,\omega_z)$ to the discriminator input: $c_t^{\mathrm{cmd}}$ for policy samples and local root velocity $c_t^{\mathrm{ref}}$ for mocap samples. Retaining actual base horizontal velocity $v_{xy}^{\mathrm{act}}$ in the state lets $D_\phi$ cheat via $\|c_{xy}-v_{xy}^{\mathrm{act}}\|$ (since $c_{xy}^{\mathrm{ref}}\equiv v_{xy}^{\mathrm{ref}}$ on mocap). We therefore remove $v_{xy}^{\mathrm{act}}$ and define a 79-D shortcut-free kinematic state:
+\begin{equation}
+    x_t = \big[\omega_{\mathrm{base},t}\,(3),\; q_t\,(29),\; \dot{q}_t\,(29),\; p_{\mathrm{key},t}\,(18)\big] \in \mathbb{R}^{79},
+    \label{eq:state79}
+\end{equation}
+where $p_{\mathrm{key},t}$ holds local 3-D positions of 6 key bodies (ankles, wrists, shoulders). Concatenating $c_t\in\mathbb{R}^3$ produces an 82-D per-frame feature stacked over a 4-frame window.
+
+\subsubsection{Joint State--Command $\mathbb{Z}_2$ Reflection}
+We define the sagittal reflection $\mathcal{M}:\mathbb{R}^{79}\to\mathbb{R}^{79}$, which swaps 13 bilateral joint pairs and 3 key-body pairs while negating roll/yaw components and lateral $y$ coordinates, paired with the command reflection
+\begin{equation}
+    \mathcal{M}_c(v_x,v_y,\omega_z) = (v_x,-v_y,-\omega_z).
+    \label{eq:cmd_mirror}
+\end{equation}
+The joint operator $\widetilde{\mathcal{M}}(x,c)=(\mathcal{M}x,\mathcal{M}_c c)$ is an exact involution ($\widetilde{\mathcal{M}}^2=\mathrm{id}$). During \textbf{training}, every policy and expert mini-batch is augmented with its $\widetilde{\mathcal{M}}$-reflected counterpart (doubling the batch) so normalizers, LSGAN loss, and R1 gradients see a perfectly balanced distribution. During \textbf{inference}, the style reward applies exact group averaging:
+\begin{equation}
+    r^{\mathrm{Sym\text{-}VCAMP}}_{\mathrm{style}}(x,c) = \tfrac{1}{2}\!\left(r^{\mathrm{style}}(x,c) + r^{\mathrm{style}}(\mathcal{M}x,\mathcal{M}_c c)\right).
+    \label{eq:group_avg}
+\end{equation}
+Because $\widetilde{\mathcal{M}}^2=\mathrm{id}$,~\eqref{eq:group_avg} guarantees $r^{\mathrm{Sym\text{-}VCAMP}}_{\mathrm{style}}(\mathcal{M}x,\mathcal{M}_c c)=r^{\mathrm{Sym\text{-}VCAMP}}_{\mathrm{style}}(x,c)$ identically throughout training, independent of discriminator convergence.
+
+\subsection{Adaptive Sym-VCAMP: Local Height Invariance and Perturbation Gate}
+
+\subsubsection{Local Stance-Ground Height Invariance}
+World-frame height references ($z=0$) penalize or terminate robots climbing slopes and curbs. We replace them with the instantaneous stance-foot reference $z_{\mathrm{ground},t}=\min(z_{\mathrm{left\_foot},t},z_{\mathrm{right\_foot},t})-0.03$\,m, disable absolute-height terminations on uneven terrain, and zero horizontal RSI offsets so robots spawn safely on each terrain tile's center platform.
+
+\subsubsection{Deadzone-Calibrated Perturbation Gate}
+At each step $t$, using only latest-frame torso angular velocity $\omega_{xy,t}$ and yaw-removed local normal projection $n_{xy,t}$ ($\|n_{xy,t}\|_2=\sin\theta_t$) from $o_t$, we compute an additive hinge shock index $p_t\in[0,1]$:
+\begin{equation}
+    p_t = \mathrm{clip}\!\left(\frac{\|\omega_{xy,t}\|_2 - \omega_{\mathrm{th}}}{\Delta_\omega} + \frac{\|n_{xy,t}\|_2 - g_{\mathrm{th}}}{\Delta_g},\; 0,\; 1\right).
+    \label{eq:shock}
+\end{equation}
+An exponential-decay memory (reset on episode termination) maintains a recovery window after impulse shocks:
+\begin{equation}
+    m_t = \max\big(p_t,\; \gamma_m\, m_{t-1}\big),
+    \label{eq:mem}
+\end{equation}
+which modulates the task weight online:
+\begin{equation}
+    \lambda_t = \lambda_{\mathrm{base}} + (\lambda_{\max} - \lambda_{\mathrm{base}})\, m_t.
+    \label{eq:lamt}
+\end{equation}
+We use $\lambda_{\mathrm{base}}=0.50$, $\lambda_{\max}=0.78$, $\gamma_m=0.80$, $\omega_{\mathrm{th}}=1.25$\,rad/s, $\Delta_\omega=1.50$\,rad/s, $g_{\mathrm{th}}=0.26$ ($\approx15^\circ$), and $\Delta_g=0.24$. During steady flat walking, both terms inside~\eqref{eq:shock} remain negative so $p_t=0$ and full human-style regularization ($\lambda_t=0.50$) is preserved; curb trips, ice slips, or 3-D pushes rapidly push $\lambda_t\to0.78$ to unlock protective recovery strides before decaying smoothly back to $0.50$. Algorithm~\ref{alg:adaptive} summarizes the full loop.
+
+\begin{algorithm}[t]
+\caption{Adaptive Sym-VCAMP Training}
+\label{alg:adaptive}
+\begin{algorithmic}[1]
+\REQUIRE Retargeted mocap $\mathcal{D}_{\mathrm{ref}}$, mixed terrains $\mathcal{T}$, $\lambda_{\mathrm{base}}=0.50$, $\lambda_{\max}=0.78$
+\STATE Initialize $\pi_\theta$, $V_\psi$, $D_\phi$, memory $m_0 \leftarrow 0$
+\FOR{iteration $k = 1, \dots, K$}
+    \STATE Collect rollouts in 4096 parallel envs with 200\,Hz PD \& 3-D pushes
+    \STATE Extract 79-D $x_t$~\eqref{eq:state79}; compute exact reward $r_t^{\mathrm{Sym\text{-}VCAMP}}$~\eqref{eq:group_avg}
+    \STATE Compute $\lambda_t$ from $(\omega_{xy,t},n_{xy,t})$ via~\eqref{eq:shock}--\eqref{eq:lamt}
+    \STATE Fuse total reward $r_t \leftarrow \lambda_t r_t^{\mathrm{task}} + (1-\lambda_t) r_t^{\mathrm{Sym\text{-}VCAMP}}$
+    \STATE Form mirrored mini-batch $\{(x,c),(\mathcal{M}x,\mathcal{M}_c c)\}$; update $D_\phi$ via~\eqref{eq:lsgan}
+    \STATE Update $\pi_\theta, V_\psi$ with GAE + PPO + actor mirror loss
+\ENDFOR
+\RETURN Unified policy $\pi_\theta$
+\end{algorithmic}
+\end{algorithm}
+
+\section{Experimental Setup}
+
+\subsection{Simulation, Robot, and Reference Data}
+Training uses Isaac Sim 5.1.0 and Isaac Lab 2.3.2~\cite{mittal2023orbit} on the 29-DOF Unitree G1 with 4096 parallel environments for 3000 iterations ($\sim$295M env steps). Reference motions consist of 30 retargeted LAFAN1~\cite{harvey2020lafan} clips (4703 frames, 157.16\,s at 30\,fps): 71.6\% forward/turning (20 clips), 19.7\% backward (6 clips), and 8.7\% slow sidestepping (4 clips, 0.17--0.24\,m/s).
+
+Mixed blind-terrain training (resumed from iteration 1800 to 3000) samples 40\% flat, 22\% random rough ($\pm1.5$--$5.0$\,cm), 23\% pyramid slopes ($5^\circ$--$12^\circ$), and 15\% discrete curbs ($\pm1.5$--$4.0$\,cm), with friction $\mu\in[0.20,1.20]$, base mass $[-1.5,+4.0]$\,kg, and 3-D velocity pushes up to $\pm1.15$\,m/s every 4--7\,s. Yaw tracking weight is raised to 1.8 to safeguard steering.
+
+\subsection{Single-Protocol Five-Dimensional Evaluation}
+All lower-body metrics use audited PhysX BFS bilateral leg indices $\{(0,1),(3,4),(6,7),(9,10),(13,14),(17,18)\}$, with the first 30\% of sweep frames discarded as warmup:
+\begin{enumerate}
+    \item \textbf{Offline Mirror Bias:} Logit and LSGAN reward difference across 4613 4-frame reference windows and exact mirrors.
+    \item \textbf{11-Speed Sweep & Symmetry:} $0.50$--$3.00$\,m/s (0.25\,m/s step, 1500 steps), reporting velocity correlation $\rho$ and RMS torque asymmetry $\mathrm{LegAI}=\frac{1}{6}\sum_{(l,r)}\frac{|M_l-M_r|}{\frac{1}{2}(M_l+M_r)+\epsilon}\times100\%$ (and power asymmetry $\mathrm{WorkAI}$).
+    \item \textbf{Objective Human Naturalness:} Comparing 1.0\,m/s steady walking against LAFAN1 frames with $|v|\in[0.65,1.35]$\,m/s (2051 frames), we compute mean Kolmogorov--Smirnov distance on 12 leg joints ($\mathrm{KS}_{\mathrm{leg12}}$), 17 upper-body joints ($\mathrm{KS}_{\mathrm{upper17}}$), all 29 joints ($\mathrm{KS}_{\mathrm{all29}}$), and unbiased RBF-kernel $\mathrm{MMD}^2$ (median heuristic, $n\le600$).
+    \item \textbf{Untruncated $360^\circ$ Turning:} 34\,s continuous CCW/CW turns and closed figure-8 (120\,s episode cap to remove 20\,s resets), reporting left/right yaw gap and net figure-8 yaw residual.
+    \item \textbf{6-Scenario Blind Terrain Benchmark (144 envs):} 24 envs per scenario over 20.0\,s: \texttt{Flat-Push} ($\pm1.4$\,m/s XY, $\pm0.7$\,m/s Z every 2.0\,s), \texttt{Run-Push} (2.0\,m/s, $\pm1.5$\,m/s every 2.4\,s), \texttt{Ice-Turn} ($\mu=0.18$, $\pm0.8$\,m/s push), \texttt{Rough} ($\pm4.5$\,cm), \texttt{Slope} ($11.3^\circ$), and \texttt{Curbs} ($\pm3.8$\,cm).
+\end{enumerate}
+
+\section{Results}
+
+\subsection{Discriminator Bias Audit and Complete $2\times2$ Flat Ablation}
+Despite a low actor single-step equivariance error ($5.97\%$, mean joint error $0.037$\,rad), the unconstrained \texttt{AMP-Base} discriminator outputs a mean logit of $+0.5027$ (reward $0.9273$) on original windows vs.\ $+0.1256$ (reward $0.7930$) on exact mirrors—a systematic \textbf{$-14.5\%$ reward bias} (Table~\ref{tab:bias}). Enforcing discriminator mirror equivariance reduces the bias to $-0.2\%$ (and identically $0\%$ under~\eqref{eq:group_avg}).
+
+\begin{table}[t]
+\centering
+\caption{Offline Discriminator Mirror-Bias Audit (4613 Mocap Windows)}
+\label{tab:bias}
+\begin{tabular}{lcccc}
+\toprule
+Discriminator & Orig.\ Logit & Mirror Logit & Diff. & Reward Bias \\
+\midrule
+\texttt{AMP-Base} (Unconstr.) & $+0.5027$ & $+0.1256$ & $+0.3771$ & $-14.5\%$ \\
+Sym-Disc (Ours) & $+0.4552$ & $+0.4481$ & $+0.0071$ & $\mathbf{-0.2\%}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:flat2x2} and Figs.~\ref{fig:sym}--\ref{fig:omni} present the complete $2\times2$ flat-ground ablation at 3000 iterations:
+\begin{itemize}
+    \item \textbf{\texttt{AMP-Base} fails across metrics:} Without conditioning or discriminator symmetry, \texttt{AMP-Base} shows severe leg asymmetry ($\mathrm{LegAI}=11.45\%$), degraded high-speed tracking ($\rho=0.3714$), poor naturalness ($\mathrm{MMD}^2=0.0835$), and $+70.5^\circ$ figure-8 drift.
+    \item \textbf{Single-module ablations hit distinct limits:} \texttt{VC-AMP} (conditioning only) suffers unilateral turning collapse at iteration 1800 ($88.7\%$ asymmetry) and retains the worst asymmetry among conditioned runs ($\mathrm{LegAI}=9.31\%$, $11.1\%$ $360^\circ$ gap). \texttt{Sym-AMP} (symmetry only) achieves low torque asymmetry ($4.26\%$) but suffers modal aliasing ($\mathrm{MMD}^2=0.0473$) and poor zero-shot terrain survival ($32.6\%$).
+    \item \textbf{\texttt{Sym-VCAMP} yields synergistic gains:} Combining both achieves the best human naturalness ($\mathrm{KS}_{\mathrm{leg12}}=0.220$, $\mathrm{MMD}^2=0.0280$, $-66.5\%$ vs.\ \texttt{AMP-Base} and $-40.8\%$--$43.2\%$ vs.\ single modules), lowest $360^\circ$ turning gap ($\mathbf{1.2\%}$), and $-5.6^\circ$ figure-8 drift. In 44-point omnidirectional coverage (Fig.~\ref{fig:omni}), \texttt{Sym-VCAMP} achieves alternating-step backward walking (tracking ratio $0.88$--$0.93$) and in-place turning ($0.71$); pure sidestepping ($0.46$--$0.59$) reflects LAFAN1's limited sidestep speed ($0.17$--$0.24$\,m/s).
+\end{itemize}
+
+\begin{table*}[t]
+\centering
+\caption{Complete $2\times2$ Flat-Ground Ablation at 3000 Iterations (Zero Handcrafted Gait Penalties, Audited PhysX BFS Legs)}
+\label{tab:flat2x2}
+\begin{tabular}{lcccccccc}
+\toprule
+Model (3000 iter) & Cond. & Joint $\mathbb{Z}_2$ & Vel.\ Corr $\rho\uparrow$ & $\mathrm{LegAI}\downarrow$ & $@1.0\;\mathrm{KS}_{\mathrm{leg12}}\downarrow$ & $@1.0\;\mathrm{MMD}^2\downarrow$ & 34\,s CCW/CW $360^\circ$ (Gap$\downarrow$) & Fig-8 Drift$\downarrow$ \\
+\midrule
+\texttt{AMP-Base} & -- & -- & 0.3714 & 11.45\% & 0.326 & 0.0835 & $+484.6^\circ / -443.8^\circ$ (8.8\%) & $+70.5^\circ$ \\
+\texttt{Sym-AMP} & -- & \checkmark & 0.8941 & \textbf{4.26\%} & 0.232 & 0.0473 & $+645.4^\circ / -676.5^\circ$ (4.7\%) & $+8.2^\circ$ \\
+\texttt{VC-AMP} & \checkmark & -- & 0.8679 & 9.31\% & 0.256 & 0.0493 & $+719.0^\circ / -643.5^\circ$ (11.1\%) & $\mathbf{+0.4^\circ}$ \\
+\textbf{\texttt{Sym-VCAMP} (Ours)} & \checkmark & \checkmark & \textbf{0.8952} & 5.91\% & \textbf{0.220} & \textbf{0.0280} & $\mathbf{+793.3^\circ / -783.7^\circ\; (1.2\%)}$ & $-5.6^\circ$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.98\columnwidth]{figures/fig1_symmetry_breakthrough.pdf}
+    \caption{(a) Offline discriminator mirror-bias audit. (b) Bilateral leg torque and turning asymmetry under audited PhysX BFS indexing.}
+    \label{fig:sym}
+\end{figure}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.98\columnwidth]{figures/fig2_sweep_and_naturalness.pdf}
+    \caption{(a) $\mathrm{LegAI}$ across the 11-speed sweep. (b) Objective lower-body human-distribution distance at 1.0\,m/s.}
+    \label{fig:sweep}
+\end{figure}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.98\columnwidth]{figures/fig3_omni_coverage_heatmap.pdf}
+    \caption{Omnidirectional velocity-command tracking ratio heatmap across 12 representative motion classes.}
+    \label{fig:omni}
+\end{figure}
+
+\subsection{Blind Terrain Benchmark, Static-$\lambda$ Sweep, and 3-Seed Validation}
+Table~\ref{tab:terrain} and Fig.~\ref{fig:terrain} present the 6-scenario blind terrain benchmark (144 envs) together with flat-ground naturalness retention under the exact same single-protocol audit.
+
+\begin{table*}[t]
+\centering
+\caption{6-Scenario Blind Terrain & 3-D Push Survival (\%) and Flat-Ground Human Naturalness (3000 Iterations, Single-Protocol Audit)}
+\label{tab:terrain}
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{lcccccccccc}
+\toprule
+Model & Mean$\uparrow$ & Flat-Push & Run-Push & Ice ($\mu=0.18$) & Rough & Slope & Curbs & $\mathrm{KS}_{\mathrm{leg12}}\downarrow$ & $\mathrm{KS}_{\mathrm{all29}}\downarrow$ & $\mathrm{MMD}^2\downarrow$ \\
+\midrule
+\texttt{AMP-Base} (Flat) & 58.3 & 83.3 & 16.7 & 4.2 & 91.7 & 83.3 & 70.8 & 0.326 & 0.322 & 0.0835 \\
+\texttt{Sym-AMP} (Flat) & 32.6 & 29.2 & 25.0 & 0.0 & 33.3 & 58.3 & 50.0 & 0.232 & 0.310 & 0.0473 \\
+\texttt{VC-AMP} (Flat) & 62.5 & 66.7 & 37.5 & 0.0 & 95.8 & 87.5 & 87.5 & 0.256 & \textbf{0.243} & 0.0493 \\
+\texttt{Sym-VCAMP} (Flat) & 58.3 & 62.5 & 29.2 & 0.0 & 95.8 & 83.3 & 79.2 & \textbf{0.220} & 0.260 & \textbf{0.0280} \\
+\midrule
+\texttt{Fixed-$\lambda$=0.50} (2-seed) & $70.5\pm1.7$ & $97.9\pm2.1$ & $60.4\pm2.1$ & $8.3\pm0.0$ & $95.8\pm0.0$ & $97.9\pm2.1$ & $62.5\pm8.3$ & $0.325\pm0.011$ & $0.376\pm0.007$ & $0.1107\pm0.008$ \\
+\texttt{Fixed-$\lambda$=0.65} (Static Mid) & 87.5 & 95.8 & 70.8 & 58.3 & \textbf{100.0} & \textbf{100.0} & \textbf{100.0} & 0.294 & 0.318 & 0.0983 \\
+\texttt{Fixed-$\lambda$=0.78} (Static Upper) & 83.3 & \textbf{100.0} & 54.2 & 50.0 & \textbf{100.0} & \textbf{100.0} & 95.8 & 0.289 & 0.345 & 0.1018 \\
+\texttt{Adaptive v1} (Over-sens.) & \textbf{88.9} & 91.7 & \textbf{79.2} & \textbf{70.8} & \textbf{100.0} & 95.8 & 95.8 & 0.349 & 0.380 & 0.1247 \\
+\midrule
+\texttt{Adaptive v2} (seed 42) & 84.7 & 100.0 & 70.8 & 41.7 & 95.8 & 100.0 & 100.0 & 0.227 & 0.268 & 0.0709 \\
+\texttt{Adaptive v2} (seed 43) & 81.2 & 91.7 & 66.7 & 37.5 & 100.0 & 100.0 & 91.7 & 0.213 & 0.289 & 0.0671 \\
+\texttt{Adaptive v2} (seed 44) & 79.9 & 87.5 & 66.7 & 29.2 & 100.0 & 95.8 & 100.0 & 0.243 & 0.305 & 0.0688 \\
+\textbf{\texttt{Adaptive v2} (3-seed)} & $\mathbf{81.9\pm2.0}$ & $93.1\pm5.2$ & $68.1\pm1.9$ & $36.1\pm5.2$ & $98.6\pm2.0$ & $98.6\pm2.0$ & $\mathbf{97.2\pm3.9}$ & $\mathbf{0.228\pm0.012}$ & $\mathbf{0.287\pm0.015}$ & $\mathbf{0.0689\pm0.002}$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.96\textwidth]{figures/fig4_adaptive_terrain_ablation.pdf}
+    \caption{(a) 6-scenario blind terrain and 3-D push survival rates (24 envs $\times$ 6 scenarios). (b) Robustness vs.\ flat-ground naturalness Pareto trade-off: all three static weights $\lambda\in\{0.50,0.65,0.78\}$ remain trapped behind the $\mathrm{KS}_{\mathrm{leg12}}\ge0.288$ naturalness ceiling (shaded), whereas \texttt{Adaptive Sym-VCAMP v2} (3-seed mean) breaks through into the upper-right Pareto frontier.}
+    \label{fig:terrain}
+\end{figure*}
+
+Sweeping the static task weight across $\lambda\in\{0.50,0.65,0.78\}$ confirms that raising $\lambda$ indeed boosts terrain survival (from $70.5\%$ to $83.3\%$--$87.5\%$). However, \emph{every} static weight hits a hard flat-ground naturalness ceiling ($\mathrm{KS}_{\mathrm{leg12}}\ge0.289$, $\mathrm{MMD}^2\ge0.0983$) because flat walking suffers the same reduced style weight. In contrast, \textbf{\texttt{Adaptive Sym-VCAMP v2}} (3 seeds) maintains high blind-terrain survival ($81.9\%\pm2.0\%$, $+11.4$\,pp over $\lambda=0.50$, $97.2\%\pm3.9\%$ on curbs, $4.3\times$ on ice) while breaking cleanly through that ceiling ($\mathrm{KS}_{\mathrm{leg12}}=0.228\pm0.012$, $-21.1\%$ to $-29.8\%$ vs.\ all static weights; $\mathrm{MMD}^2=0.0689\pm0.0016$, $-29.9\%$ to $-37.8\%$). Comparing the over-sensitive gate (\texttt{v1}: $\omega_{\mathrm{th}}=0.45$, $g_{\mathrm{th}}=0.14$) against calibrated \texttt{v2} highlights why deadzone calibration matters: \texttt{v1} triggers during normal flat-ground contacts, collapsing flat naturalness ($\mathrm{KS}_{\mathrm{leg12}}=0.349$) and $360^\circ$ turning ($+55.3^\circ/-42.6^\circ$), whereas \texttt{v2} reduces $\mathrm{KS}_{\mathrm{leg12}}$ by $34.7\%$ and restores $5$--$10\times$ turning ($+258.0^\circ$--$+369.3^\circ$ CCW, zero falls).
+
+\subsection{Zero-Shot Cross-Engine Sim2Sim (Isaac Lab $\to$ MuJoCo)}
+To test dynamics generalization beyond PhysX, we deploy all 11 trained policies zero-shot (no fine-tuning, unchanged PD gains) into the official Unitree G1 29-DOF MuJoCo model (\texttt{scene\_29dof.xml}) with exact joint-order and 495-D observation alignment (Table~\ref{tab:mujoco}, Figs.~\ref{fig:mj_strip}--\ref{fig:mj_curves}).
+
+\begin{table*}[t]
+\centering
+\caption{Zero-Shot Cross-Engine Sim2Sim Transfer: Isaac Lab (PhysX) $\to$ MuJoCo (All 11 Models)}
+\label{tab:mujoco}
+\begin{tabular}{lccccccc}
+\toprule
+Zero-Shot Policy & Flat VelMAE$\downarrow$ & $\mathrm{LegAI}\downarrow$ & $\mathrm{KS}_{\mathrm{leg12}}\downarrow$ & 20\,s Turn CCW/CW & Push $\pm1.2$\,m/s$\uparrow$ & Push $\pm1.8$\,m/s$\uparrow$ & Ice ($\mu=0.15$)$\uparrow$ \\
+\midrule
+\texttt{AMP-Base} (Flat) & 0.113\,m/s & 16.74\% & 0.297 & $+207.2^\circ/-236.2^\circ$ & \textbf{100.0\%} & 60.0\% & 50.0\% \\
+\texttt{Sym-AMP} (Flat) & 0.054\,m/s & 2.45\% & 0.297 & $+357.0^\circ/-355.0^\circ$ & 40.0\% & 30.0\% & 70.0\% \\
+\texttt{VC-AMP} (Flat) & \textbf{0.047\,m/s} & 5.68\% & 0.331 & $+377.5^\circ/-365.5^\circ$ & 60.0\% & 50.0\% & 80.0\% \\
+\texttt{Sym-VCAMP} (Flat) & 0.075\,m/s & 5.02\% & \textbf{0.279} & $\mathbf{+392.2^\circ/-391.8^\circ}$ & 40.0\% & 30.0\% & \textbf{100.0\%} \\
+\midrule
+\texttt{Fixed-$\lambda$=0.50} (2-seed) & 0.293\,m/s & \textbf{2.32\%} & 0.401 & $+241.9^\circ/-268.5^\circ$ & \textbf{100.0\%} & 85.0\% & \textbf{100.0\%} \\
+\texttt{Fixed-$\lambda$=0.65} (Static Mid) & 0.072\,m/s & 2.20\% & 0.375 & $+154.5^\circ/-142.9^\circ$ & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{100.0\%} \\
+\texttt{Fixed-$\lambda$=0.78} (Static Upper) & 0.053\,m/s & 3.75\% & 0.351 & $+172.0^\circ/-133.2^\circ$ & \textbf{100.0\%} & 70.0\% & \textbf{100.0\%} \\
+\textbf{\texttt{Adaptive v2} (3-seed)} & $0.073\pm0.003$ & $2.74\pm0.87\%$ & $\mathbf{0.297\pm0.013}$ & $+135.4^\circ/-161.8^\circ$ & \textbf{100.0\%} & $83.3\pm4.7\%$ & \textbf{100.0\%} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.96\textwidth]{figures/fig5_mujoco_sim2sim_showcase.pdf}
+    \caption{Zero-shot \texttt{Adaptive Sym-VCAMP v2} walking in MuJoCo while surviving five alternating $\pm1.40$\,m/s lateral push impulses with zero falls.}
+    \label{fig:mj_strip}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.96\textwidth]{figures/fig6_mujoco_push_curves.pdf}
+    \caption{Extended MuJoCo stress tests. (a) Lateral push-strength sweep ($0.6$--$2.1$\,m/s): \texttt{Adaptive v2} sustains $81.3\%$ survival at $2.1$\,m/s ($+31.3$\,pp over \texttt{Fixed-$\lambda$=0.50}). (b) 8-direction polar push map at $1.5$\,m/s. (c) Whole-body naturalness vs.\ LAFAN1: \texttt{Adaptive v2} cuts 29-DOF $\mathrm{KS}_{\mathrm{all29}}$ by $30.0\%$ ($0.362$ vs.\ $0.517$) and preserves upper-body arm swing ($\mathrm{KS}_{\mathrm{upper17}}$: $0.414$ vs.\ $0.592$).}
+    \label{fig:mj_curves}
+\end{figure*}
+
+The cross-engine results closely mirror Isaac Lab: \texttt{AMP-Base} remains severely asymmetric ($\mathrm{LegAI}=16.74\%$, $50\%$ ice survival), while \texttt{Sym-VCAMP} keeps the best flat naturalness ($0.279$) and $0.10\%$ turning symmetry gap. All three static terrain weights remain trapped at $\mathrm{KS}_{\mathrm{leg12}}\ge0.351$ (and \texttt{Fixed-$\lambda$=0.50} collapses in velocity tracking to $0.293$\,m/s), whereas \textbf{\texttt{Adaptive v2} (3 seeds)} achieves $100\%$ survival on $\pm1.2$\,m/s pushes and $\mu=0.15$ ice, $83.3\%\pm4.7\%$ at $\pm1.8$\,m/s, $0.073$\,m/s tracking error, and $\mathrm{KS}_{\mathrm{leg12}}=0.297\pm0.013$ ($-15.4\%$ to $-25.9\%$ vs.\ static weights). Extended stress tests (Fig.~\ref{fig:mj_curves}) confirm $81.3\%$ survival at $\pm2.1$\,m/s, broad 8-direction push coverage, and a $30.0\%$ reduction in whole-body 29-DOF $\mathrm{KS}_{\mathrm{all29}}$.
+
+\section{Limitations and Conclusion}
+\textbf{Limitations.} Three boundaries remain: (1) sustained high-rate turning induces natural centrifugal torso tilt that slightly touches the perturbation deadzone, reducing turning speed relative to the flat baseline; adding nominal yaw-rate feedforward tilt compensation to~\eqref{eq:shock} is a direct remedy; (2) physical Unitree G1 Sim2Real deployment—including actuator latency, static friction, and real IMU noise—remains future work; and (3) while \texttt{Adaptive v2} uses 3 seeds and \texttt{Fixed-$\lambda$=0.50} uses 2 seeds, single-seed static midpoints and flat ablations can be expanded to 3 seeds for formal significance testing.
+
+\textbf{Conclusion.} We presented \textbf{Adaptive Sym-VCAMP}, combining a shortcut-free joint $\mathbb{Z}_2$-equivariant velocity-conditioned discriminator with local stance-ground height invariance and a deadzone-calibrated proprioceptive perturbation gate. Without handcrafted symmetry or anti-hopping penalties, it eliminates discriminator mirror bias, cuts flat-ground $\mathrm{MMD}^2$ by $66.5\%$ vs.\ \texttt{AMP-Base}, sustains $81.9\%\pm2.0\%$ blind-terrain survival across 3 seeds, and breaks the static-weight naturalness ceiling in both Isaac Lab and zero-shot MuJoCo Sim2Sim transfer.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

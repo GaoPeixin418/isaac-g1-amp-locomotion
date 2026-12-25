@@ -1,0 +1,20 @@
+Dear Editor-in-Chief and Associate Editor,
+
+Please consider our manuscript entitled "Adaptive Sym-VCAMP: Symmetry-Equivariant Velocity-Conditioned Adversarial Motion Priors for Blind Humanoid Locomotion" for publication in IEEE Robotics and Automation Letters (RA-L).
+
+Motivation and Contributions:
+Training blind humanoid locomotion with Adversarial Motion Priors (AMP) from compact human motion-capture datasets exposes three coupled failure modes: (1) an unconstrained discriminator amplifies dataset asymmetry into a -14.5% mirror reward bias even when the actor uses a mirror loss; (2) naive velocity conditioning suffers from unilateral turning collapse and velocity-shortcut leakage; and (3) static task-style reward weights enforce a hard trade-off between flat-ground naturalness and blind-terrain perturbation recovery.
+
+We address all three issues without handcrafted symmetry or anti-hopping penalty patches through:
+1. A shortcut-free 82-D velocity-conditioned discriminator with exact involutive Z_2 mirror equivariance applied jointly to state-command pairs in both training and inference (reducing mirror bias to 0%, MMD^2 by 66.5% vs. AMP-Base, and 360-degree turning gap to 1.2%).
+2. Local stance-foot height invariance paired with a deadzone-calibrated, pure-IMU perturbation-aware style gate (lambda_t in [0.50, 0.78]), achieving 81.9% +/- 2.0% 6-scenario blind-terrain survival across 3 random seeds while breaking the flat-ground naturalness ceiling of all tested static weights lambda in {0.50, 0.65, 0.78}.
+3. Comprehensive zero-shot cross-engine Sim2Sim verification across all 11 models (Isaac Lab PhysX -> MuJoCo), sustaining 100% survival on +/-1.2 m/s pushes and mu=0.15 ice, 83.3% +/- 4.7% at +/-1.8 m/s (81.3% at +/-2.1 m/s), and 30.0% lower whole-body 29-DOF KS distance than Fixed-lambda=0.50.
+
+Verification Scope and Transparency:
+This work is currently validated in high-fidelity simulation (Isaac Sim 5.1 / Isaac Lab 2.3) and zero-shot cross-engine transfer (MuJoCo); physical Unitree G1 Sim2Real deployment is explicitly noted as future work in the manuscript. A supplementary MP4 highlight video showcasing Isaac Sim steering, blind curb push recovery, and synchronized 3-way MuJoCo Sim2Sim comparisons is included with the submission.
+
+This manuscript is original, has not been published previously, and is not under consideration elsewhere.
+
+Sincerely,
+Peixin Gao
+Shanghai Jiao Tong University
