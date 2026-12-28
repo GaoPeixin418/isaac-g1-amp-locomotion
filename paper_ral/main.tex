@@ -78,7 +78,7 @@ Fig.~\ref{fig:arch} presents the end-to-end architecture of \textbf{Adaptive Sym
 \begin{figure*}[t]
     \centering
     \includegraphics[width=0.98\textwidth]{figures/fig_arch_overview.pdf}
-    \caption{Overview of \textbf{Adaptive Sym-VCAMP}. (A) Blind 495-D 5-frame proprioceptive history drives a 50\,Hz PPO actor and 200\,Hz PD controller with zero vision or height maps. (B) The 82-D shortcut-free velocity-conditioned discriminator applies joint $\mathbb{Z}_2$ mirror augmentation and inference group averaging to eliminate mirror bias ($0.00\%$). (C) An IMU-driven deadzone perturbation gate keeps $\lambda_t=0.50$ during flat walking and ramps toward $\lambda_{\max}=0.78$ under curb trips, ice slips, or 3-D pushes.}
+    \caption{Neural network and training architecture of \textbf{Adaptive Sym-VCAMP} (exact layer dimensions verified from trained checkpoints). (1) Asymmetric PPO actor--critic: blind 495-D ($5\times99$) proprioceptive history drives a $495\to512\to256\to128\to29$ ELU actor ($\pi_\theta$) paired with a privileged 600-D ($5\times120$) critic ($V_\psi$). (2) Shared-weight Siamese \texttt{Sym-VCAMP} discriminator ($D_\phi$): 4-frame 82-D shortcut-free state--command windows and their joint $\mathbb{Z}_2$ mirrors pass through identical $\mathrm{Norm}(82)\to328\to1024\to512\to1$ ELU trunks for LSGAN+$R_1$ training and exact group-averaged style reward ($0.00\%$ bias). (3) IMU deadzone gate computes $\lambda_t\in[0.50,0.78]$ to fuse $r_{\mathrm{task}}$ and $r_{\mathrm{style}}$ into GAE advantage $\hat{A}_t$.}
     \label{fig:arch}
 \end{figure*}
 
@@ -177,7 +177,7 @@ Training uses Isaac Sim 5.1.0 and Isaac Lab 2.3.2~\cite{mittal2023orbit} on the 
 \begin{figure}[t]
     \centering
     \includegraphics[width=0.98\columnwidth]{figures/fig_lafan1_dataset.pdf}
-    \caption{Empirical statistics of the 30 \texttt{legged\_lab}-retargeted LAFAN1 Unitree G1 clips (4703 frames, 157.2\,s). (a) Planar root speed distribution with the $1.0\pm0.35$\,m/s naturalness evaluation band (2051 frames). (b) Motion-mode composition highlighting sparse sidestepping and directional imbalance.}
+    \caption{Representative 3-D retargeted poses and empirical statistics of the 30 \texttt{legged\_lab}-retargeted LAFAN1 Unitree G1 clips (4703 frames, 157.2\,s). Top: five rendered G1 snapshots spanning walking, turning, dynamic running, backward walking, and slow sidestepping. Bottom: (a) planar root speed distribution with the $1.0\pm0.35$\,m/s naturalness evaluation band (2051 frames); (b) motion-mode composition highlighting sparse sidestepping and directional imbalance.}
     \label{fig:lafan1}
 \end{figure}
 
