@@ -16,7 +16,7 @@
 
 ## 1. Overview & Motivation
 
-Training a 29-DOF humanoid robot (**Unitree G1**) with **Adversarial Motion Priors (AMP)** from a compact human mocap dataset (**157.2 s LAFAN1**, 30 retargeted clips) without handcrafted gait-shaping penalties exposes **three coupled failure modes** when moving from flat ground to blind uneven terrains and strong 3D external pushes:
+Training a 29-DOF humanoid robot (**Unitree G1**) with **Adversarial Motion Priors (AMP)** from a compact human mocap dataset (**157.2 s AMASS/ACCAD**, 30 retargeted clips) without handcrafted gait-shaping penalties exposes **three coupled failure modes** when moving from flat ground to blind uneven terrains and strong 3D external pushes:
 
 1. **Discriminator Mirror Bias (`−14.5%`)**: Even when the actor policy is regularized with mirror loss (single-step equivariance error only `5.97%`), an unconstrained AMP discriminator exhibits a **`−14.5%` reward bias** on exact left-right mirrors (`0.9273 → 0.7930`), continuously teaching the robot to limp.
 2. **Small-Sample Directional Starvation (`88.7%` turning asymmetry)**: Conditioning the discriminator directly on 3D velocity commands `c = (vx, vy, ωz)` without joint symmetry splits sparse turning clips unevenly, causing severe unilateral turning collapse; keeping actual base linear velocity in the discriminator state further causes a velocity-shortcut leak.
@@ -157,4 +157,4 @@ python scripts/build_g1_ppt.py
 
 ## Acknowledgements
 
-Built upon [Isaac Lab](https://isaac-sim.github.io/IsaacLab/), `legged_lab`, `rsl_rl`, Unitree G1 29-DOF models, and the [LAFAN1](https://github.com/ubisoft/ubisoft-laforge-animation-dataset) motion capture dataset.
+Built upon [Isaac Lab](https://isaac-sim.github.io/IsaacLab/), `legged_lab`, `rsl_rl`, Unitree G1 29-DOF models, and the [AMASS](https://amass.is.tue.mpg.de/) (ACCAD subset) human motion capture database.

@@ -136,7 +136,7 @@ def main():
             ax3.text(bar.get_x() + bar.get_width() / 2, h + 0.012, f"{h:.3f}",
                      ha="center", va="bottom", fontsize=7.5, fontweight="bold")
 
-    ax3.set_title("(c) Whole-Body Naturalness vs LAFAN1 (KS↓)", fontsize=10.5, fontweight="bold", pad=8)
+    ax3.set_title("(c) Whole-Body Naturalness vs AMASS/ACCAD (KS↓)", fontsize=10.5, fontweight="bold", pad=8)
     ax3.set_xticks(x)
     ax3.set_xticklabels(labels, fontsize=8.5)
     ax3.set_ylabel("Mean KS Distance to Human Mocap (↓ Better)", fontsize=9.2)

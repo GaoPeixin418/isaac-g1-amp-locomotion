@@ -238,7 +238,7 @@ def make_lafan1_dataset_fig():
     ax1.axvline(1.0, color="#065F46", ls="--", lw=1.2)
     ax1.set_xlabel("Planar Root Speed |v_xy| (m/s)", fontsize=8.8)
     ax1.set_ylabel("Frame Count", fontsize=8.8)
-    ax1.set_title(f"(a) Retargeted Mocap Speed Distribution ({len(v_all)} frames, 157.2 s @ 30 fps)",
+    ax1.set_title(f"(a) Retargeted AMASS/ACCAD Speed Distribution ({len(v_all)} frames, 157.2 s @ 30 fps)",
                   fontsize=9.2, fontweight="bold")
     ax1.grid(axis="y", ls=":", alpha=0.45)
     ax1.tick_params(labelsize=8.0)

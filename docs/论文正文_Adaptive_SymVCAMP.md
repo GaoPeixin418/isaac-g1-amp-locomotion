@@ -10,7 +10,7 @@
 
 为此，本文提出自适应对称等变速度条件对抗运动先验（Adaptive Sym-VCAMP）。其一，构建剔除机身水平线速度捷径的 82 维速度条件判别器，在状态–指令联合空间施加精确对合 $\mathbb{Z}_2$ 镜像增强与推理群平均，在零手工对称/防跳惩罚下消除判别器镜像偏见与方向偏斜；其二，结合基于支撑足最低高度的局部高度不变性改造，设计仅依赖本体惯性信息的死区校准型扰动感知门控，在平地保持满额拟人风格约束，遇扰动时瞬时松弛风格权重以释放应急恢复能力。
 
-在 29 自由度 Unitree G1 仿真平台上（157.2 s LAFAN1 动捕），完整 2×2 平地消融表明：`Sym-VCAMP` 将 1.0 m/s 真人下肢分布距离降至 `KS_leg12 = 0.220`、$\mathrm{MMD}^2 = 0.0280$（较 `AMP-Base` 降 66.5%，较单模块降 40.8%–43.2%），34 s 左右 360° 转向偏差仅 1.2%。在 6 场景盲地形与三维强推基准（144 环境）中，`Adaptive Sym-VCAMP` 三随机种子平均存活率达 $81.9\% \pm 2.0\%$（路缘 $97.2\% \pm 3.9\%$，冰面较 $\lambda=0.50$ 提升 4.3 倍），且在对比 $\lambda \in \{0.50, 0.65, 0.78\}$ 全部静态权重（平地 `KS_leg12` $\ge 0.289$、$\mathrm{MMD}^2 \ge 0.0983$）时，将平地自然度稳定保持在 `KS_leg12` $= 0.228 \pm 0.012$、全身 `KS_all29` $= 0.287 \pm 0.015$、$\mathrm{MMD}^2 = 0.0689 \pm 0.002$（降幅 29.9%–37.8%）。进一步在 Isaac Lab → MuJoCo 零样本跨引擎迁移中，本文方法（三随机种子）在 $\pm 1.2\text{ m/s}$ 侧推与 $\mu=0.15$ 冰面保持 100.0% 存活、$\pm 1.8\text{ m/s}$ 达 $83.3\% \pm 4.7\%$（$\pm 2.1\text{ m/s}$ 达 81.3%），跨引擎 `KS_leg12` $= 0.297 \pm 0.013$ 优于全部静态权重（0.351–0.401）。
+在 29 自由度 Unitree G1 仿真平台上（157.2 s AMASS/ACCAD 动捕），完整 2×2 平地消融表明：`Sym-VCAMP` 将 1.0 m/s 真人下肢分布距离降至 `KS_leg12 = 0.220`、$\mathrm{MMD}^2 = 0.0280$（较 `AMP-Base` 降 66.5%，较单模块降 40.8%–43.2%），34 s 左右 360° 转向偏差仅 1.2%。在 6 场景盲地形与三维强推基准（144 环境）中，`Adaptive Sym-VCAMP` 三随机种子平均存活率达 $81.9\% \pm 2.0\%$（路缘 $97.2\% \pm 3.9\%$，冰面较 $\lambda=0.50$ 提升 4.3 倍），且在对比 $\lambda \in \{0.50, 0.65, 0.78\}$ 全部静态权重（平地 `KS_leg12` $\ge 0.289$、$\mathrm{MMD}^2 \ge 0.0983$）时，将平地自然度稳定保持在 `KS_leg12` $= 0.228 \pm 0.012$、全身 `KS_all29` $= 0.287 \pm 0.015$、$\mathrm{MMD}^2 = 0.0689 \pm 0.002$（降幅 29.9%–37.8%）。进一步在 Isaac Lab → MuJoCo 零样本跨引擎迁移中，本文方法（三随机种子）在 $\pm 1.2\text{ m/s}$ 侧推与 $\mu=0.15$ 冰面保持 100.0% 存活、$\pm 1.8\text{ m/s}$ 达 $83.3\% \pm 4.7\%$（$\pm 2.1\text{ m/s}$ 达 81.3%），跨引擎 `KS_leg12` $= 0.297 \pm 0.013$ 优于全部静态权重（0.351–0.401）。
 
 **关键词**：人形机器人；对抗运动先验；速度条件判别器；镜像等变性；自适应风格门控；盲地形抗扰
 
@@ -118,12 +118,12 @@ $$\lambda_t = \lambda_{\text{base}} + (\lambda_{\max} - \lambda_{\text{base}})\,
 
 ## 4 实验设置
 
-### 4.1 仿真平台、构型与 LAFAN1 重定向动捕数据集
-训练与主评测在 Isaac Sim 5.1.0 与 Isaac Lab 2.3.2 [15] 上开展，对象为 29 自由度 Unitree G1，并行规模 4096 环境，完整训练 3000 迭代（约 2.95 亿仿真步）。参考动作源自公开真人光学动捕库 LAFAN1 [16]，通过 `legged_lab` 官方 G1 29-DOF 运动学重定向管线（按 G1 1.3 m 身高缩放根部平移，并在关节物理限位内以 30 fps 逐帧对齐双足踝、双手腕与双肩共 6 个关键末端体）转换得到。如图 2 所示，所得数据集共 30 段片段（4703 帧，157.16 s），平面速率覆盖 $0.17\text{–}2.91\text{ m/s}$，其中前进/转弯占 71.6%、后退占 19.7%、慢速侧移仅占 8.7%（$0.17\text{–}0.24\text{ m/s}$）；这种方向与速度分布不均衡直接构成了后文 `VC-AMP` 单侧转向坍缩的物理根源。
+### 4.1 仿真平台、构型与 AMASS/ACCAD 重定向动捕数据集
+训练与主评测在 Isaac Sim 5.1.0 与 Isaac Lab 2.3.2 [15] 上开展，对象为 29 自由度 Unitree G1，并行规模 4096 环境，完整训练 3000 迭代（约 2.95 亿仿真步）。参考动作源自公开真人光学动捕大库 AMASS 的 ACCAD 走跑子集 [16]，经 `legged_lab`/GMR 官方 G1 29-DOF 运动学重定向管线（按 G1 1.3 m 身高缩放根部平移，并在关节物理限位内以 30 fps 逐帧对齐双足踝、双手腕与双肩共 6 个关键末端体）转换得到。如图 2 所示，所得数据集共 30 段片段（4703 帧，157.16 s），平面速率覆盖 $0.17\text{–}2.91\text{ m/s}$，其中前进/转弯占 71.6%、后退占 19.7%、慢速侧移仅占 8.7%（$0.17\text{–}0.24\text{ m/s}$）；这种方向与速度分布不均衡直接构成了后文 `VC-AMP` 单侧转向坍缩的物理根源。
 
-![重定向 G1 动捕数据集 3D 骨架与统计分布](figures/fig_lafan1_dataset.png)
+![AMASS/ACCAD 重定向 G1 动捕数据集 3D 骨架与统计分布](figures/fig_lafan1_dataset.png)
 
-*图 2　`legged_lab` 重定向 Unitree G1 动捕数据集典型 3D 运动学骨架姿态与经验统计（30 段片段，4703 帧，157.2 s）：上方为 5 段典型片段的纯运动学 3D 骨架回放（蓝色为左侧肢体、暗红为右侧肢体、半透明残影为 $t-0.2\text{ s}$ 前序帧）；下方为 (a) 平面根速度分布及 1.0±0.35 m/s 自然度匹配带（2051 帧）与 (b) 运动模态占比。*
+*图 2　`legged_lab`/GMR 重定向 AMASS（ACCAD 子集）Unitree G1 动捕数据集典型 3D 运动学骨架姿态与经验统计（30 段片段，4703 帧，157.2 s）：上方为 5 段典型片段的纯运动学 3D 骨架回放（蓝色为左侧肢体、暗红为右侧肢体、半透明残影为 $t-0.2\text{ s}$ 前序帧）；下方为 (a) 平面根速度分布及 1.0±0.35 m/s 自然度匹配带（2051 帧）与 (b) 运动模态占比。*
 
 复杂地形阶段（自 1800 迭代平地检查点微调至 3000 迭代）采用 40% 平地、22% 随机碎石、23% 金字塔坡道与 15% 离散路缘的混合分布，配合摩擦系数 $\mu \in [0.20, 1.20]$ 随机化及每 4–7 s 最高 $\pm 1.15\text{ m/s}$ 的三维速度冲量推力，同时将偏航角速度跟踪奖励权重提至 1.8 以保护转向响应。
 
@@ -132,7 +132,7 @@ $$\lambda_t = \lambda_{\text{base}} + (\lambda_{\max} - \lambda_{\text{base}})\,
 1. **双侧对称性**：在 4613 个 4 帧参考窗口及其精确镜像上检验离线判别器偏见；在 11 档速度扫描（$0.50\text{–}3.00\text{ m/s}$，1500 步）上统计双腿扭矩均方根不对称度 `LegAI`：
    $$\mathrm{AI} = \frac{1}{6}\sum_{(l,r)} \frac{|M_l - M_r|}{\frac{1}{2}(M_l + M_r) + \epsilon} \times 100\%, \tag{10}$$
    并评测无 20 s 截断干扰的 34 s 顺/逆时针 360° 连续转向对称偏差与闭合 8 字净偏航残差。
-2. **人类自然度与能耗效率**：将 $1.0\text{ m/s}$ 稳态步行与 LAFAN1 速度匹配帧（$[0.65, 1.35]\text{ m/s}$，2051 帧）比对，主报下肢 12 关节 `KS_leg12`、全身 29 关节 `KS_all29` 及无偏 RBF $\mathrm{MMD}^2$，并辅以无量纲运输能耗 $\mathrm{CoT} = \frac{\sum|\tau_i\dot{q}_i|}{mg\bar{v}}$ 评估能量效率。
+2. **人类自然度与能耗效率**：将 $1.0\text{ m/s}$ 稳态步行与 AMASS/ACCAD 速度匹配帧（$[0.65, 1.35]\text{ m/s}$，2051 帧）比对，主报下肢 12 关节 `KS_leg12`、全身 29 关节 `KS_all29` 及无偏 RBF $\mathrm{MMD}^2$，并辅以无量纲运输能耗 $\mathrm{CoT} = \frac{\sum|\tau_i\dot{q}_i|}{mg\bar{v}}$ 评估能量效率。
 3. **盲地形抗扰与跨引擎泛化**：在 6 场景确定性盲地形基准（每场景 24 环境、共 144 环境，20.0 s）评测存活率，含 `Flat-Push`（每 2.0 s 水平 $\pm 1.4\text{ m/s}$、垂向 $\pm 0.7\text{ m/s}$）、`Run-Push`（2.0 m/s 奔跑叠加 $\pm 1.5\text{ m/s}$）、`Ice-Turn`（$\mu=0.18$ 冰面转向叠加 $\pm 0.8\text{ m/s}$）、`Rough`（$\pm 4.5\text{ cm}$）、`Slope`（$11.3^\circ$）与 `Curbs`（$\pm 3.8\text{ cm}$），并开展零样本 Isaac Lab → MuJoCo Sim2Sim 迁移验证。
 
 ### 4.3 对照基线设置
@@ -159,7 +159,7 @@ $$\lambda_t = \lambda_{\text{base}} + (\lambda_{\max} - \lambda_{\text{base}})\,
 表 2、图 3 与图 4 给出了完整 2×2 平地消融结果，清晰验证了两项设计的协同作用：
 1. **标准无对称基线全面落后**：`AMP-Base` 在全速段出现显著双腿偏斜（`LegAI = 11.45%`）、高速段速度跟踪失真（$\rho = 0.3714$）、较高能耗（全速均值 $\mathrm{CoT} = 0.786$）与严重单侧漂移（8 字净偏航 $+70.5^\circ$），自然度距离最差（$\mathrm{MMD}^2 = 0.0835$）。
 2. **单模块改进各有瓶颈**：仅加速度条件的 `VC-AMP` 在 1800 迭代早期因动捕转向稀疏触发单侧转向坍缩（不对称度 88.7%），至 3000 迭代仍为有条件组中对称最差者（`LegAI = 9.31%`、360° 偏差 11.1%）；仅加镜像对称的 `Sym-AMP` 虽将 `LegAI` 降至 4.26%，但多模态混叠使其 $\mathrm{MMD}^2$ 停留在 0.0473，且后文盲地形零样本存活率仅 32.6%。
-3. **联合设计实现协同最优**：`Sym-VCAMP` 取得最优自然度（`KS_leg12 = 0.220`、$\mathrm{MMD}^2 = 0.0280$，较 `AMP-Base` 降 **66.5%**，较单模块降 **40.8%–43.2%**）、最低平地运输能耗（$\mathrm{CoT} = 0.627$，较 `AMP-Base` 降 **20.2%**）、最低 360° 转向偏差（**1.2%**）与 8 字残差（**$-5.6^\circ$**）。在 44 点全向指令探测中，`Sym-VCAMP` 可实现单脚交替后退（跟踪比 0.88–0.93）与原地转向（0.71）；纯侧移受限于 LAFAN1 侧移参考速率（0.17–0.24 m/s），仅达 0.46–0.59，体现了对抗先验对数据物理支撑的忠实性。
+3. **联合设计实现协同最优**：`Sym-VCAMP` 取得最优自然度（`KS_leg12 = 0.220`、$\mathrm{MMD}^2 = 0.0280$，较 `AMP-Base` 降 **66.5%**，较单模块降 **40.8%–43.2%**）、最低平地运输能耗（$\mathrm{CoT} = 0.627$，较 `AMP-Base` 降 **20.2%**）、最低 360° 转向偏差（**1.2%**）与 8 字残差（**$-5.6^\circ$**）。在 44 点全向指令探测中，`Sym-VCAMP` 可实现单脚交替后退（跟踪比 0.88–0.93）与原地转向（0.71）；纯侧移受限于 AMASS/ACCAD 侧移参考速率（0.17–0.24 m/s），仅达 0.46–0.59，体现了对抗先验对数据物理支撑的忠实性。
 
 **表 2　平地 3000 迭代完整 2×2 消融实验结果（全组零手工步态惩罚，统一单口径 + BFS 真实双腿）**
 
@@ -176,7 +176,7 @@ $$\lambda_t = \lambda_{\text{base}} + (\lambda_{\max} - \lambda_{\text{base}})\,
 
 ![全速段双腿扭矩不对称度与 1.0 m/s 客观自然度](figures/fig2_sweep_and_naturalness.png)
 
-*图 4　(a) 11 档速度扫描干净档位上的 `LegAI` 曲线；(b) 1.0 m/s 处真实 12 腿关节与真人 LAFAN1 分布的客观距离。*
+*图 4　(a) 11 档速度扫描干净档位上的 `LegAI` 曲线；(b) 1.0 m/s 处真实 12 腿关节与真人 AMASS/ACCAD 分布的客观距离。*
 
 ---
 
@@ -274,7 +274,7 @@ $$\lambda_t = \lambda_{\text{base}} + (\lambda_{\max} - \lambda_{\text{base}})\,
 [13] Wu J, Xin G, Qi C, et al. Learning robust and agile legged locomotion using adversarial motion priors[J]. *IEEE Robotics and Automation Letters*, 2023, 8(11): 7202–7209.  
 [14] Tang A, Hiraoka T, Hiraoka N, et al. HumanMimic: Learning natural locomotion and transitions for humanoid robot via Wasserstein adversarial imitation[C]// *IEEE International Conference on Robotics and Automation (ICRA)*, 2024: 13107–13114.  
 [15] Mittal M, Yu C, Yu Q, et al. Orbit: A unified simulation framework for interactive robot learning environments[J]. *IEEE Robotics and Automation Letters*, 2023, 8(6): 3740–3747.  
-[16] Harvey F G, Yurick M, Nowrouzezahrai D, et al. Robust motion in-betweening[J]. *ACM Transactions on Graphics (TOG)*, 2020, 39(4): 1–12.  
+[16] Mahmood N, Ghorbani N, Troje N F, et al. AMASS: Archive of motion capture as surface shapes[C]. *Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV)*, 2019: 5442–5451.  
 [17] He T, Luo Z, Xiao W, et al. Learning human-to-humanoid real-time whole-body teleoperation[C]// *IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS)*, 2024: 8944–8951.  
 [18] Cheng X, Ji Y, Chen J, et al. Expressive whole-body control for humanoid robots[C]// *Robotics: Science and Systems (RSS)*, 2024.  
 [19] Ji M, Peng X, Liu F, et al. ExBody2: Advanced expressive humanoid whole-body control[J]. *arXiv preprint arXiv:2412.13196*, 2024.  

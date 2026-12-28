@@ -233,7 +233,7 @@ def make_fig2():
     ax2.set_xticks(x)
     ax2.set_xticklabels(n_labels, fontsize=6.7)
     ax2.set_ylim(0, 0.44)
-    ax2.set_ylabel("Distance to Human LAFAN1  [Lower is Better]")
+    ax2.set_ylabel("Distance to Human AMASS/ACCAD  [Lower is Better]")
     ax2.set_title("(b) Objective Naturalness @ 1.0 m/s (True 12 Leg DOFs)")
     ax2.legend(loc="upper left", frameon=True, framealpha=0.92, fontsize=7.4)
 
