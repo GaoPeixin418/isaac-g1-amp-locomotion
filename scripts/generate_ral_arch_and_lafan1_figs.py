@@ -50,62 +50,109 @@ PURPLE_BG = "#F5F3FF"
 SLATE = "#334155"
 
 
-def render_lafan1_snapshots():
-    """Render 5 diverse retargeted LAFAN1 reference frames on the Unitree G1 in MuJoCo."""
+def _extract_skeleton_points(model, data, lab_qpos_idx, rp, rq, dp):
+    """Run forward kinematics to get exact 3D joint positions in yaw-aligned local frame."""
+    mujoco.mj_resetData(model, data)
+    # Remove yaw so every skeleton faces a consistent front-3/4 view
+    w, x, y, z = rq
+    yaw = math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+    cy, sy = math.cos(-yaw / 2.0), math.sin(-yaw / 2.0)
+    # Quaternion multiply q_inv_yaw * rq
+    q_rel = np.array([
+        cy * w - sy * z,
+        cy * x - sy * y,
+        cy * y + sy * x,
+        cy * z + sy * w,
+    ])
+    q_rel /= (np.linalg.norm(q_rel) + 1e-9)
+
+    data.qpos[0:3] = [0.0, 0.0, rp[2]]
+    data.qpos[3:7] = q_rel
+    data.qpos[lab_qpos_idx] = dp
+    mujoco.mj_forward(model, data)
+
+    def bpos(name):
+        bid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, name)
+        return data.xpos[bid].copy(), data.xmat[bid].reshape(3, 3).copy()
+
+    pelvis, _ = bpos("pelvis")
+    torso, R_torso = bpos("torso_link")
+    l_hip, _ = bpos("left_hip_pitch_link")
+    l_knee, _ = bpos("left_knee_link")
+    l_ank, R_la = bpos("left_ankle_roll_link")
+    r_hip, _ = bpos("right_hip_pitch_link")
+    r_knee, _ = bpos("right_knee_link")
+    r_ank, R_ra = bpos("right_ankle_roll_link")
+    l_sh, _ = bpos("left_shoulder_pitch_link")
+    l_el, _ = bpos("left_elbow_link")
+    l_wr, _ = bpos("left_wrist_yaw_link")
+    r_sh, _ = bpos("right_shoulder_pitch_link")
+    r_el, _ = bpos("right_elbow_link")
+    r_wr, _ = bpos("right_wrist_yaw_link")
+
+    neck = 0.5 * (l_sh + r_sh) + R_torso @ np.array([0.0, 0.0, 0.06])
+    head = neck + R_torso @ np.array([0.0, 0.0, 0.16])
+    l_toe = l_ank + R_la @ np.array([0.11, 0.0, -0.035])
+    r_toe = r_ank + R_ra @ np.array([0.11, 0.0, -0.035])
+
+    return {
+        "pelvis": pelvis, "torso": torso, "neck": neck, "head": head,
+        "l_hip": l_hip, "l_knee": l_knee, "l_ank": l_ank, "l_toe": l_toe,
+        "r_hip": r_hip, "r_knee": r_knee, "r_ank": r_ank, "r_toe": r_toe,
+        "l_sh": l_sh, "l_el": l_el, "l_wr": l_wr,
+        "r_sh": r_sh, "r_el": r_el, "r_wr": r_wr,
+    }
+
+
+def _plot_mocap_skeleton(ax, pts, alpha=1.0, lw_scale=1.0, draw_shadow=True):
+    """Plot clean white-background 3D human/mocap kinematic skeleton (Left=Blue, Right=Crimson)."""
+    bones_center = [("pelvis", "torso"), ("torso", "neck"), ("neck", "head"), ("l_hip", "r_hip"), ("l_sh", "r_sh")]
+    bones_left = [("pelvis", "l_hip"), ("l_hip", "l_knee"), ("l_knee", "l_ank"), ("l_ank", "l_toe"),
+                  ("neck", "l_sh"), ("l_sh", "l_el"), ("l_el", "l_wr")]
+    bones_right = [("pelvis", "r_hip"), ("r_hip", "r_knee"), ("r_knee", "r_ank"), ("r_ank", "r_toe"),
+                   ("neck", "r_sh"), ("r_sh", "r_el"), ("r_el", "r_wr")]
+
+    if draw_shadow:
+        for group in (bones_center, bones_left, bones_right):
+            for a, b in group:
+                pa, pb = pts[a], pts[b]
+                ax.plot([pa[0], pb[0]], [pa[1], pb[1]], [0.0, 0.0],
+                        color="#CBD5E1", lw=1.6 * lw_scale, alpha=0.55 * alpha, zorder=1)
+
+    for group, col, lw in [
+        (bones_center, NAVY, 2.5),
+        (bones_left, "#2563EB", 2.6),
+        (bones_right, CRIMSON, 2.6),
+    ]:
+        for a, b in group:
+            pa, pb = pts[a], pts[b]
+            ax.plot([pa[0], pb[0]], [pa[1], pb[1]], [pa[2], pb[2]],
+                    color=col, lw=lw * lw_scale, alpha=alpha, solid_capstyle="round", zorder=4)
+
+    # Joint markers + head sphere
+    for k, p in pts.items():
+        if k == "head":
+            ax.scatter([p[0]], [p[1]], [p[2]], s=68 * lw_scale, color=NAVY, alpha=alpha, edgecolors="white", lw=0.6, zorder=6)
+        else:
+            col = "#2563EB" if k.startswith("l_") else (CRIMSON if k.startswith("r_") else NAVY)
+            ax.scatter([p[0]], [p[1]], [p[2]], s=14 * lw_scale, color=col, alpha=alpha, zorder=5)
+
+
+def make_lafan1_dataset_fig():
     model = mujoco.MjModel.from_xml_path(XML_PATH)
     data = mujoco.MjData(model)
-
-    # Map LAB_JOINT_NAMES (PhysX BFS) -> MuJoCo qpos indices
     lab_qpos_idx = np.array([
         model.jnt_qposadr[mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, jn)]
         for jn in LAB_JOINT_NAMES
     ])
 
-    renderer = mujoco.Renderer(model, height=400, width=360)
-    cam = mujoco.MjvCamera()
-    cam.type = mujoco.mjtCamera.mjCAMERA_FREE
-    cam.distance = 2.75
-    cam.elevation = -11.0
-
     clip_specs = [
-        ("B10_-__Walk_turn_left_45_stageii.pkl",     0.42, 135.0, "(1) Walk & Turn Left\n(0.91 m/s)"),
-        ("C3_-_run_stageii.pkl",                     0.55, 135.0, "(2) Dynamic Run\n(2.91 m/s)"),
-        ("B13_-__Walk_turn_right_90_stageii.pkl",    0.50, 155.0, "(3) Turn Right 90°\n(1.01 m/s)"),
-        ("B4_-_Stand_to_Walk_backwards_stageii.pkl", 0.62, 135.0, "(4) Backward Walk\n(0.84 m/s)"),
-        ("B22_-__side_step_left_stageii.pkl",        0.52, 125.0, "(5) Slow Sidestep\n(0.25 m/s)"),
+        ("B10_-__Walk_turn_left_45_stageii.pkl",     0.42, "(1) Walk & Turn Left\n(0.91 m/s)"),
+        ("C3_-_run_stageii.pkl",                     0.55, "(2) Dynamic Run\n(2.91 m/s)"),
+        ("B13_-__Walk_turn_right_90_stageii.pkl",    0.50, "(3) Turn Right 90°\n(1.01 m/s)"),
+        ("B4_-_Stand_to_Walk_backwards_stageii.pkl", 0.62, "(4) Backward Walk\n(0.84 m/s)"),
+        ("B22_-__side_step_left_stageii.pkl",        0.52, "(5) Slow Sidestep\n(0.25 m/s)"),
     ]
-
-    renders = []
-    for fname, frac, az_offset, caption in clip_specs:
-        d = pickle.load(open(os.path.join(REF_DIR, fname), "rb"))
-        T = len(d["root_pos"])
-        idx = min(T - 1, int(T * frac))
-        rp = np.asarray(d["root_pos"][idx], float)
-        rq = np.asarray(d["root_rot"][idx], float)  # wxyz
-        dp = np.asarray(d["dof_pos"][idx], float)   # 29-D PhysX BFS
-
-        # Compute robot yaw so camera always faces front-3/4 cleanly
-        w, x, y, z = rq
-        yaw_deg = math.degrees(math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z)))
-
-        mujoco.mj_resetData(model, data)
-        data.qpos[0:3] = [0.0, 0.0, rp[2]]
-        data.qpos[3:7] = rq / (np.linalg.norm(rq) + 1e-9)
-        data.qpos[lab_qpos_idx] = dp
-        mujoco.mj_forward(model, data)
-
-        # Center lookat at torso mid-height so full head-to-feet + floor shadow are framed
-        cam.lookat[:] = [0.0, 0.0, 0.72]
-        cam.azimuth = yaw_deg + az_offset
-        renderer.update_scene(data, camera=cam)
-        rgb = renderer.render().copy()
-        renders.append((rgb, caption))
-
-    return renders
-
-
-def make_lafan1_dataset_fig():
-    renders = render_lafan1_snapshots()
 
     files = sorted(glob.glob(os.path.join(REF_DIR, "*.pkl")))
     all_v = []
@@ -134,19 +181,54 @@ def make_lafan1_dataset_fig():
     tot = sum(cat_frames.values())
     cat_pcts = {f"{k}\n({cat_clips[k]} clips)": 100.0 * v / tot for k, v in cat_frames.items()}
 
-    fig = plt.figure(figsize=(11.6, 5.2), dpi=300)
+    fig = plt.figure(figsize=(11.6, 5.4), dpi=300)
     fig.patch.set_facecolor("white")
-    gs = gridspec.GridSpec(2, 1, height_ratios=[1.05, 1.0], hspace=0.34)
+    gs = gridspec.GridSpec(2, 1, height_ratios=[1.12, 1.0], hspace=0.30)
 
-    # Top row: 5 real MuJoCo snapshots
-    gs_top = gridspec.GridSpecFromSubplotSpec(1, 5, subplot_spec=gs[0], wspace=0.06)
-    for i, (rgb, cap) in enumerate(renders):
-        ax = fig.add_subplot(gs_top[0, i])
-        ax.imshow(rgb)
-        ax.set_xticks([]); ax.set_yticks([])
-        for sp in ax.spines.values():
-            sp.set_edgecolor("#CBD5E1"); sp.set_linewidth(1.0)
-        ax.set_title(cap, fontsize=8.4, fontweight="bold", color=NAVY, pad=4)
+    # Top row: 5 clean white-background 3D mocap kinematic skeleton poses (with faint motion ghost)
+    gs_top = gridspec.GridSpecFromSubplotSpec(1, 5, subplot_spec=gs[0], wspace=0.05)
+    for i, (fname, frac, cap) in enumerate(clip_specs):
+        ax = fig.add_subplot(gs_top[0, i], projection="3d")
+        ax.set_facecolor("white")
+        d = pickle.load(open(os.path.join(REF_DIR, fname), "rb"))
+        T = len(d["root_pos"])
+        idx = min(T - 1, int(T * frac))
+
+        # Subtle motion ghost at t-6 frames shifted slightly back in X
+        if idx >= 6:
+            pts_prev = _extract_skeleton_points(
+                model, data, lab_qpos_idx,
+                np.asarray(d["root_pos"][idx - 6], float),
+                np.asarray(d["root_rot"][idx - 6], float),
+                np.asarray(d["dof_pos"][idx - 6], float),
+            )
+            pts_prev = {k: v + np.array([-0.14, 0.0, 0.0]) for k, v in pts_prev.items()}
+            _plot_mocap_skeleton(ax, pts_prev, alpha=0.22, lw_scale=0.80, draw_shadow=False)
+
+        pts_now = _extract_skeleton_points(
+            model, data, lab_qpos_idx,
+            np.asarray(d["root_pos"][idx], float),
+            np.asarray(d["root_rot"][idx], float),
+            np.asarray(d["dof_pos"][idx], float),
+        )
+        _plot_mocap_skeleton(ax, pts_now, alpha=0.98, lw_scale=1.0, draw_shadow=True)
+
+        # Clean light-gray ground grid at z=0
+        gx = np.linspace(-0.55, 0.55, 5)
+        for v_g in gx:
+            ax.plot([v_g, v_g], [-0.55, 0.55], [0, 0], color="#E2E8F0", lw=0.6, zorder=0)
+            ax.plot([-0.55, 0.55], [v_g, v_g], [0, 0], color="#E2E8F0", lw=0.6, zorder=0)
+
+        ax.set_xlim(-0.55, 0.55); ax.set_ylim(-0.55, 0.55); ax.set_zlim(0.0, 1.38)
+        ax.set_box_aspect([1.0, 1.0, 1.25])
+        ax.view_init(elev=14, azim=35)
+        ax.set_axis_off()
+        ax.set_title(cap, fontsize=8.4, fontweight="bold", color=NAVY, pad=2)
+
+    # Compact L/R color legend strip below top row
+    fig.text(0.50, 0.515,
+             "3D Mocap Kinematic Skeletons (30 fps retargeted clips):   Blue = Left Limbs   |   Crimson = Right Limbs   |   Faded = Prior Frame (t − 0.2 s)",
+             ha="center", va="center", fontsize=7.6, color=SLATE, style="italic")
 
     # Bottom row: empirical speed histogram + motion-mode composition
     gs_bot = gridspec.GridSpecFromSubplotSpec(1, 2, subplot_spec=gs[1], width_ratios=[1.45, 1.0], wspace=0.22)
@@ -156,7 +238,7 @@ def make_lafan1_dataset_fig():
     ax1.axvline(1.0, color="#065F46", ls="--", lw=1.2)
     ax1.set_xlabel("Planar Root Speed |v_xy| (m/s)", fontsize=8.8)
     ax1.set_ylabel("Frame Count", fontsize=8.8)
-    ax1.set_title(f"(a) Retargeted LAFAN1 Speed Distribution ({len(v_all)} frames, 157.2 s @ 30 fps)",
+    ax1.set_title(f"(a) Retargeted Mocap Speed Distribution ({len(v_all)} frames, 157.2 s @ 30 fps)",
                   fontsize=9.2, fontweight="bold")
     ax1.grid(axis="y", ls=":", alpha=0.45)
     ax1.tick_params(labelsize=8.0)
@@ -180,7 +262,7 @@ def make_lafan1_dataset_fig():
         out = os.path.join(FIG_DIR, f"fig_lafan1_dataset.{ext}")
         plt.savefig(out, dpi=300, bbox_inches="tight", facecolor="white")
     plt.close(fig)
-    print("Saved visual + statistical fig_lafan1_dataset.{pdf,png}")
+    print("Saved 3D mocap skeleton + statistical fig_lafan1_dataset.{pdf,png}")
 
 
 def layer_box(ax, x, y, w, h, text, fc="white", ec=NAVY, tc=NAVY, fs=7.2, bold=True, lw=1.2, rad=0.010):
