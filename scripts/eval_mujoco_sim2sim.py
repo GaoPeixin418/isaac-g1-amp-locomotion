@@ -308,15 +308,31 @@ def main():
         ("Sym-VCAMP-3000 (Flat)", "backup/checkpoints/symcamp_s42_3000/model_2999.pt"),
         ("Fixed-lam 0.50 Terrain v2 (s42)", "backup/checkpoints/fixedlam_v2_s42_3000/model_2999.pt"),
         ("Fixed-lam 0.50 Terrain v2 (s43)", "backup/checkpoints/fixedlam_v2_s43_3000/model_2999.pt"),
+        ("Fixed-lam 0.50 Terrain v2 (s44)", "backup/checkpoints/fixed_lam050_s44_3000/model_2999.pt"),
         ("Fixed-lam 0.65 Terrain v2 (s42)", "backup/checkpoints/fixedlam065_s42_3000/model_2999.pt"),
+        ("Fixed-lam 0.65 Terrain v2 (s43)", "backup/checkpoints/fixed_lam065_s43_3000/model_2999.pt"),
+        ("Fixed-lam 0.65 Terrain v2 (s44)", "backup/checkpoints/fixed_lam065_s44_3000/model_2999.pt"),
         ("Fixed-lam 0.78 Terrain v2 (s42)", "backup/checkpoints/fixedlam078_s42_3000/model_2999.pt"),
+        ("Fixed-lam 0.78 Terrain v2 (s43)", "backup/checkpoints/fixed_lam078_s43_3000/model_2999.pt"),
+        ("Fixed-lam 0.78 Terrain v2 (s44)", "backup/checkpoints/fixed_lam078_s44_3000/model_2999.pt"),
         ("Adaptive Sym-VCAMP v2 (s42)", "backup/checkpoints/adaptive_v2_s42_3000/model_2999.pt"),
         ("Adaptive Sym-VCAMP v2 (s43)", "backup/checkpoints/adaptive_v2_s43_3000/model_2999.pt"),
         ("Adaptive Sym-VCAMP v2 (s44)", "backup/checkpoints/adaptive_v2_s44_3000/model_2999.pt"),
     ]
 
+    # Reuse already-computed rows in OUT_CSV if present so incremental runs are fast
+    existing = {}
+    if os.path.exists(OUT_CSV):
+        with open(OUT_CSV, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                existing[r["model"]] = r
+
     rows = []
     for name, rel_ckpt in specs:
+        if name in existing and os.environ.get("FORCE_ALL_MJ") != "1":
+            rows.append(existing[name])
+            print(f"[CACHED] {name}", flush=True)
+            continue
         ckpt = os.path.join(REPO, rel_ckpt)
         if not os.path.exists(ckpt):
             print("SKIP missing:", ckpt)

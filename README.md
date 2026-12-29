@@ -54,32 +54,32 @@ All core ablations run for **3000 iterations** (4096 parallel envs) with **zero 
 
 ### 3.1 Flat-Ground 3000-Iter Ablation & 360° Turning Symmetry
 
-| Method (3000 iter, Flat) | Vel Cond | Joint $\mathbb{Z}_2$ Sym | Vel Corr $\rho$ ↑ | `LegAI` ↓ | `WorkAI` ↓ | `@1.0 KS_leg12` ↓ | `@1.0 MMD²` ↓ | 34s CCW/CW 360° Yaw (Gap ↓) | Fig-8 Net Yaw ↓ |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `AMP-Base` (Baseline) | ✗ | ✗ | 0.3714 | 11.45% | 15.56% | 0.323 | 0.0915 | $+484.6^\circ / -443.8^\circ$ (8.8%) | $+70.5^\circ$ |
-| `Sym-AMP` | ✗ | ✓ | 0.9956 | **4.00%** | **8.06%** | 0.232 | 0.0465 | $+648.9^\circ / -679.3^\circ$ (4.6%) | $+6.4^\circ$ |
-| `VC-AMP` | ✓ | ✗ | **0.9983** | 7.67% | 10.75% | 0.256 | 0.0445 | $+712.7^\circ / -665.9^\circ$ (6.8%) | $+4.6^\circ$ |
-| **`Sym-VCAMP` (Ours)** | **✓** | **✓** | 0.9977 | 5.27% | 8.18% | **0.220** | **0.0263 (−71.3%)** | **`+785.3° / −792.7°` (0.94%)** | **`+2.2°`** |
+| Method (3000 iter, Flat) | Vel Cond | Joint $\mathbb{Z}_2$ Sym | Vel Corr $\rho$ ↑ | `LegAI` ↓ | `@1.0 KS_leg12` ↓ | `@1.0 MMD²` ↓ | 34s CCW/CW 360° Yaw (Gap ↓) | Fig-8 Net Yaw ↓ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `AMP-Base` (Baseline) | ✗ | ✗ | 0.3714 | 11.45% | 0.326 | 0.0835 | $+484.6^\circ / -443.8^\circ$ (8.8%) | $+70.5^\circ$ |
+| `Sym-AMP` | ✗ | ✓ | 0.8941 | **4.26%** | 0.232 | 0.0473 | $+645.4^\circ / -676.5^\circ$ (4.7%) | $+8.2^\circ$ |
+| `VC-AMP` | ✓ | ✗ | 0.8679 | 9.31% | 0.256 | 0.0493 | $+719.0^\circ / -643.5^\circ$ (11.1%) | **`+0.4°`** |
+| **`Sym-VCAMP` (Ours)** | **✓** | **✓** | **0.8952** | 5.91% | **0.220** | **0.0280 (−66.5%)** | **`+793.3° / −783.7°` (1.2%)** | `−5.6°` |
 
-### 3.2 6-Scenario Blind Terrain & 3D Push Benchmark (144 Envs, 3-Point Static-$\lambda$ Sweep & 3-Seed)
+### 3.2 6-Scenario Blind Terrain & 3D Push Benchmark (144 Envs, Full 3-Seed × 4-Group Audit)
 
 | Method (3000 iter) | 6-Scen Survival ↑ | Flat-Push | Run-Push | Ice ($\mu=0.18$) | Rough ($\pm 4.5$ cm) | Slope ($11.3^\circ$) | Curbs ($\pm 3.8$ cm) | Flat `KS_leg12` ↓ | Flat `KS_all29` ↓ | Flat `MMD²` ↓ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `AMP-Base` (Flat Zero-Shot) | 58.3% | 83.3% | 16.7% | 4.2% | 91.7% | 83.3% | 70.8% | 0.323 | 0.321 | 0.0915 |
-| `Sym-VCAMP` (Flat Zero-Shot) | 58.3% | 62.5% | 29.2% | 0.0% | 95.8% | 83.3% | 79.2% | **0.220** | — | **0.0263** |
-| `Fixed-λ = 0.50` (2-Seed Mean) | 70.5% ± 1.7% | 97.9% | 60.4% | 8.3% | 95.8% | 97.9% | 62.5% | 0.325 ± 0.010 | 0.378 ± 0.007 | 0.1304 |
-| `Fixed-λ = 0.65` (Static Mid) | 87.5% | 95.8% | 70.8% | 58.3% | **100.0%** | **100.0%** | **100.0%** | 0.293 | 0.317 | 0.1025 |
-| `Fixed-λ = 0.78` (Static Upper) | 83.3% | **100.0%** | 54.2% | 50.0% | **100.0%** | **100.0%** | 95.8% | 0.288 | 0.346 | 0.1013 |
-| `Adaptive v1` (Over-Sensitive) | **88.9%** | 91.7% | **79.2%** | **70.8%** | **100.0%** | 95.8% | 95.8% | 0.349 | — | 0.1199 |
-| **`Adaptive Sym-VCAMP v2` (Ours, 3-Seed)** | **`81.9% ± 2.0%`** | **93.1%** | **68.1%** | **36.1% (4.3×)** | **98.6%** | **98.6%** | **`97.2% ± 3.9%`** | **`0.228 ± 0.014`** | **`0.288 ± 0.015`** | **`0.0725`** |
+| `AMP-Base` (Flat Zero-Shot) | 58.3% | 83.3% | 16.7% | 4.2% | 91.7% | 83.3% | 70.8% | 0.326 | 0.322 | 0.0835 |
+| `Sym-VCAMP` (Flat Zero-Shot) | 58.3% | 62.5% | 29.2% | 0.0% | 95.8% | 83.3% | 79.2% | **0.220** | 0.260 | **0.0280** |
+| `Fixed-λ = 0.50` (3-Seed) | 70.8% ± 1.5% | **98.6%** | 50.0% | 15.3% | 94.4% | **98.6%** | 68.1% | 0.319 ± 0.011 | 0.362 ± 0.020 | 0.1106 ± 0.007 |
+| `Fixed-λ = 0.65` (3-Seed) | 81.9% ± 5.6% | 95.8% | 66.7% | 47.2% | 97.2% | 97.2% | 87.5% | 0.275 ± 0.013 | 0.337 ± 0.018 | 0.0911 ± 0.007 |
+| `Fixed-λ = 0.78` (3-Seed) | 82.4% ± 1.8% | 91.7% | 63.9% | 52.8% | 95.8% | 97.2% | 93.0% | 0.296 ± 0.023 | 0.366 ± 0.016 | 0.1028 ± 0.012 |
+| `Adaptive v1` (Over-Sensitive) | **88.9%** | 91.7% | **79.2%** | **70.8%** | **100.0%** | 95.8% | 95.8% | 0.349 | 0.380 | 0.1247 |
+| **`Adaptive Sym-VCAMP v2` (Ours, 3-Seed)** | **`81.9% ± 2.0%`** | 93.1% | **68.1%** | 36.1% (2.4×) | **98.6%** | **98.6%** | **`97.2% ± 3.9%`** | **`0.228 ± 0.012`** | **`0.287 ± 0.015`** | **`0.0689 ± 0.002`** |
 
-> **Breaking the Static-$\lambda$ Naturalness Wall**: Every static $\lambda \in \{0.50, 0.65, 0.78\}$ hits a hard flat-ground naturalness ceiling (`KS_leg12 ≥ 0.288`, `MMD² ≥ 0.101`). **Adaptive Sym-VCAMP v2 (3-seed)** breaks through that wall (`KS_leg12 = 0.228 ± 0.014`, `MMD² = 0.0725 ± 0.004`, **−28% to −44% lower than all static points**) while maintaining `81.9% ± 2.0%` blind-terrain survival (`curbs = 97.2%`).
+> **Statistically Breaking the Static-$\lambda$ Naturalness Wall (Zero Overlap Across 12 Terrain Runs)**: All 9 static-$\lambda$ runs ($\lambda \in \{0.50, 0.65, 0.78\}$, 3 seeds each) remain trapped behind `KS_leg12 ≥ 0.265`, `KS_all29 ≥ 0.318`, and `MMD² ≥ 0.0819`. **Adaptive Sym-VCAMP v2 (3-seed)** breaks cleanly through that floor (`KS_leg12 = 0.228 ± 0.012`, Welch `p = 0.0010`; `KS_all29 = 0.287 ± 0.015`, `p = 0.0053`; `MMD² = 0.0689 ± 0.0016`, `p = 4.0×10⁻⁵`) while matching the high-$\lambda$ survival plateau (`81.9% ± 2.0%`, `+11.1 pp` vs `λ=0.50`, `p = 0.0045`; `2.8×` lower variance than `λ=0.65`).
 
 <p align="center">
   <img src="docs/figures/fig4_adaptive_terrain_ablation.png" width="96%" alt="Blind Terrain Survival and Pareto Frontier" />
 </p>
 
-### 3.3 Zero-Shot Cross-Engine Sim2Sim (Isaac Lab PhysX → MuJoCo)
+### 3.3 Zero-Shot Cross-Engine Sim2Sim (Isaac Lab PhysX → MuJoCo, All 16 Models)
 
 Weights trained in Isaac Lab (PhysX) are deployed **zero-shot** (no fine-tuning, no PD retuning) into the official Unitree G1 29-DOF MuJoCo model (`scene_29dof.xml`):
 
@@ -87,10 +87,10 @@ Weights trained in Isaac Lab (PhysX) are deployed **zero-shot** (no fine-tuning,
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `AMP-Base` (Flat Baseline) | 0.113 m/s | 16.74% | 0.297 | **100.0%** | 60.0% | — | 50.0% |
 | `Sym-VCAMP` (Flat Baseline) | 0.075 m/s | 5.02% | **0.279** | 40.0% | 30.0% | 12.5% | **100.0%** |
-| `Fixed-λ = 0.50` (2-Seed Mean) | 0.293 m/s | 2.32% | 0.401 | **100.0%** | 85.0% | 50.0% | **100.0%** |
-| `Fixed-λ = 0.65` (Static Mid) | 0.072 m/s | 2.20% | 0.375 | **100.0%** | **100.0%** | — | **100.0%** |
-| `Fixed-λ = 0.78` (Static Upper) | **0.053 m/s** | 3.75% | 0.351 | **100.0%** | 70.0% | — | **100.0%** |
-| **`Adaptive Sym-VCAMP v2` (Ours, 3-Seed)** | **`0.073 ± 0.003`** | **`2.74%`** | **`0.297 ± 0.013`** | **`100.0%`** | **`83.3% ± 4.7%`** | **`81.3% (+31.3 pp)`** | **`100.0%`** |
+| `Fixed-λ = 0.50` (3-Seed) | 0.295 ± 0.021 | 2.77% | 0.388 ± 0.020 | 96.7% | 86.7% | 50.0% | **100.0%** |
+| `Fixed-λ = 0.65` (3-Seed) | 0.153 ± 0.098 | **2.28%** | 0.349 ± 0.021 | **100.0%** | **90.0%** | — | **100.0%** |
+| `Fixed-λ = 0.78` (3-Seed) | 0.085 ± 0.042 | 5.27% | 0.370 ± 0.020 | **100.0%** | 73.3% | — | **100.0%** |
+| **`Adaptive Sym-VCAMP v2` (Ours, 3-Seed)** | **`0.073 ± 0.003`** | 2.74% | **`0.297 ± 0.012`** (`p=0.00093`) | **`100.0%`** | **`83.3% ± 4.7%`** | **`81.3% (+31.3 pp)`** | **`100.0%`** |
 
 <p align="center">
   <img src="docs/figures/fig5_mujoco_sim2sim_showcase.png" width="96%" alt="MuJoCo Zero-Shot Push Recovery" />
@@ -151,7 +151,7 @@ python scripts/build_g1_ppt.py
 ## 6. Scope & Limitations
 
 - **Simulation + Cross-Engine Verification**: All training is performed in **Isaac Sim 5.1 / Isaac Lab 2.3 (PhysX)**, with zero-shot dynamics generalization verified in **MuJoCo**. Physical Unitree G1 hardware (**Sim2Real**) deployment has not yet been conducted.
-- **Ongoing Work**: Completing the midpoint static ablation (`Fixed-λ = 0.65`), 3-seed statistical expansion, and adding yaw-command centrifugal feedforward compensation to fully decouple agile high-speed turning from torso tilt gating.
+- **Future Work**: Physical Unitree G1 Sim2Real deployment and adding yaw-command centrifugal feedforward compensation to fully decouple agile high-speed turning from torso tilt gating.
 
 ---
 

@@ -59,14 +59,14 @@ def main():
         return mat.mean(axis=0), mat.std(axis=0)
 
     v_flat, _ = arr_of(["Sym-VCAMP-3000"])
-    v_f50, e_f50 = arr_of(["Fixed-lam-0.50 (s42)", "Fixed-lam-0.50 (s43)"])
-    v_f65, _ = arr_of(["Fixed-lam-0.65 (s42)"])
-    v_f78, _ = arr_of(["Fixed-lam-0.78 (s42)"])
+    v_f50, e_f50 = arr_of(["Fixed-lam-0.50 (s42)", "Fixed-lam-0.50 (s43)", "Fixed-lam-0.50 (s44)"])
+    v_f65, e_f65 = arr_of(["Fixed-lam-0.65 (s42)", "Fixed-lam-0.65 (s43)", "Fixed-lam-0.65 (s44)"])
+    v_f78, e_f78 = arr_of(["Fixed-lam-0.78 (s42)", "Fixed-lam-0.78 (s43)", "Fixed-lam-0.78 (s44)"])
     v_adp, e_adp = arr_of(["Adaptive-v2 (s42)", "Adaptive-v2 (s43)", "Adaptive-v2 (s44)"])
 
     ax1.bar(x - 1.6 * w, v_flat, w, label="Sym-VCAMP (Flat)", color="#94A3B8", edgecolor="#475569", lw=0.6)
-    ax1.bar(x - 0.6 * w, v_f50, w, yerr=e_f50, capsize=2, label="Fixed-λ=0.50 (2-seed)", color="#FBBF24", edgecolor="#B45309", lw=0.6)
-    ax1.bar(x + 0.4 * w, v_f65, w, label="Fixed-λ=0.65 (Static Mid)", color="#FB923C", edgecolor="#C2410C", lw=0.6)
+    ax1.bar(x - 0.6 * w, v_f50, w, yerr=e_f50, capsize=2, label="Fixed-λ=0.50 (3-seed)", color="#FBBF24", edgecolor="#B45309", lw=0.6)
+    ax1.bar(x + 0.4 * w, v_f65, w, yerr=e_f65, capsize=2, label="Fixed-λ=0.65 (3-seed)", color="#FB923C", edgecolor="#C2410C", lw=0.6)
     ax1.bar(x + 1.4 * w, v_adp, w, yerr=e_adp, capsize=2.5, error_kw={"elinewidth": 1.0, "ecolor": "#065F46"},
             label="Adaptive Sym-VCAMP v2 (Ours, 3-seed)", color="#10B981", edgecolor="#065F46", lw=0.8)
 
@@ -74,7 +74,7 @@ def main():
     ax1.set_xticks(x)
     ax1.set_xticklabels([lbl for _, lbl in scens])
     ax1.set_ylabel("20 s Survival Rate (%)")
-    ax1.set_ylim(0, 118)
+    ax1.set_ylim(0, 120)
     ax1.grid(axis="y", linestyle=":", alpha=0.5)
     ax1.set_title("(a) Blind Terrain & 3D Push Robustness (24 envs × 6 scenarios)")
     ax1.legend(loc="upper left", ncol=2, frameon=True, facecolor="white", framealpha=0.92)
@@ -83,22 +83,32 @@ def main():
     ax1.text(6 - 0.6 * w, v_f50[-1] + e_f50[-1] + 2.2, f"{v_f50[-1]:.1f}%", ha="center", va="bottom",
              fontsize=7.3, color="#B45309")
 
-    # Panel (b): Pareto Frontier with explicit Static-lambda curve (0.50 -> 0.65 -> 0.78)
-    # Shaded "Static-lambda naturalness wall" region (KS >= 0.288)
-    ax2.axvspan(0.288, 0.370, color="#FEF3C7", alpha=0.38, zorder=0, label="Static-λ ceiling (KS ≥ 0.288)")
-    ax2.axvline(0.288, color="#D97706", linestyle="--", lw=1.0, alpha=0.75, zorder=1)
+    # Panel (b): Pareto Frontier with explicit 3-seed Static-lambda curve (0.50 -> 0.65 -> 0.78)
+    def grp_xy(names):
+        ks = np.array([float(m[n]["ks_leg12_10"]) for n in names])
+        sv = np.array([float(m[n]["tb_mean"]) for n in names])
+        return ks, sv, float(ks.mean()), float(ks.std()), float(sv.mean()), float(sv.std())
 
-    # Static-lambda curve
-    f50_ks = np.mean([float(m[n]["ks_leg12_10"]) for n in ["Fixed-lam-0.50 (s42)", "Fixed-lam-0.50 (s43)"]])
-    f50_sv = np.mean([float(m[n]["tb_mean"]) for n in ["Fixed-lam-0.50 (s42)", "Fixed-lam-0.50 (s43)"]])
-    f65_ks, f65_sv = float(m["Fixed-lam-0.65 (s42)"]["ks_leg12_10"]), float(m["Fixed-lam-0.65 (s42)"]["tb_mean"])
-    f78_ks, f78_sv = float(m["Fixed-lam-0.78 (s42)"]["ks_leg12_10"]), float(m["Fixed-lam-0.78 (s42)"]["tb_mean"])
+    f50_k, f50_s, f50_km, f50_ke, f50_sm, f50_se = grp_xy(["Fixed-lam-0.50 (s42)", "Fixed-lam-0.50 (s43)", "Fixed-lam-0.50 (s44)"])
+    f65_k, f65_s, f65_km, f65_ke, f65_sm, f65_se = grp_xy(["Fixed-lam-0.65 (s42)", "Fixed-lam-0.65 (s43)", "Fixed-lam-0.65 (s44)"])
+    f78_k, f78_s, f78_km, f78_ke, f78_sm, f78_se = grp_xy(["Fixed-lam-0.78 (s42)", "Fixed-lam-0.78 (s43)", "Fixed-lam-0.78 (s44)"])
 
-    ax2.plot([f50_ks, f65_ks, f78_ks], [f50_sv, f65_sv, f78_sv], "o--", color="#D97706", lw=2.0, ms=8,
-             markeredgecolor="black", markeredgewidth=0.6, zorder=4, label="Static Fixed-λ sweep (0.50/0.65/0.78)")
-    ax2.annotate("λ=0.50\n(2-seed)", xy=(f50_ks, f50_sv), xytext=(-4, -25), textcoords="offset points", ha="center", fontsize=7.6, color="#92400E")
-    ax2.annotate("λ=0.65", xy=(f65_ks, f65_sv), xytext=(12, 6), textcoords="offset points", fontsize=7.8, color="#92400E", fontweight="bold")
-    ax2.annotate("λ=0.78", xy=(f78_ks, f78_sv), xytext=(-26, -14), textcoords="offset points", fontsize=7.8, color="#92400E", fontweight="bold")
+    # Shaded "Static-lambda naturalness wall" region (KS >= 0.265, min across all 9 static runs)
+    ax2.axvspan(0.265, 0.370, color="#FEF3C7", alpha=0.38, zorder=0, label="Static-λ floor (all 9 runs KS ≥ 0.265)")
+    ax2.axvline(0.265, color="#D97706", linestyle="--", lw=1.0, alpha=0.75, zorder=1)
+
+    # Static-lambda 3-seed curve with 2D error bars + individual seed scatter
+    ax2.scatter(np.concatenate([f50_k, f65_k, f78_k]), np.concatenate([f50_s, f65_s, f78_s]),
+                s=22, color="#F59E0B", alpha=0.45, edgecolor="#92400E", lw=0.4, zorder=3)
+    ax2.plot([f50_km, f65_km, f78_km], [f50_sm, f65_sm, f78_sm], "--", color="#D97706", lw=1.8, zorder=4)
+    ax2.errorbar([f50_km, f65_km, f78_km], [f50_sm, f65_sm, f78_sm],
+                 xerr=[f50_ke, f65_ke, f78_ke], yerr=[f50_se, f65_se, f78_se],
+                 fmt="o", markersize=7.5, color="#D97706", markeredgecolor="black", markeredgewidth=0.6,
+                 ecolor="#B45309", elinewidth=1.0, capsize=2.5, zorder=5,
+                 label="Static Fixed-λ (3-seed each: 0.50/0.65/0.78)")
+    ax2.annotate("λ=0.50\n(3-seed)", xy=(f50_km, f50_sm), xytext=(-6, -28), textcoords="offset points", ha="center", fontsize=7.5, color="#92400E")
+    ax2.annotate("λ=0.65\n(3-seed)", xy=(f65_km, f65_sm), xytext=(-6, 20), textcoords="offset points", ha="center", fontsize=7.6, color="#92400E", fontweight="bold")
+    ax2.annotate("λ=0.78\n(3-seed)", xy=(f78_km, f78_sm), xytext=(-26, 15), textcoords="offset points", ha="center", fontsize=7.6, color="#92400E", fontweight="bold")
 
     # Other baselines
     other_pts = [
