@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Build a concise, visual-first 16-slide SJTU-style academic presentation (v16)
+"""Build a concise, visual-first 17-slide SJTU-style academic presentation (v16)
 for the Unitree G1 Adaptive Sym-VCAMP project.
 
 Clones the official SJTU template skeleton (cover, TOC, 3 crimson section dividers,
@@ -8,7 +8,7 @@ overwriting it, and outputs a clean v16 deck aligned 100% with the audited v16
 3-seed x 8-group datasets (25 Isaac / 24 MuJoCo + 50 Hz gate probe + Sim2Real gap).
 
 Output:
-  docs/G1人形机器人行走项目汇报_Adaptive_SymVCAMP_v16.pptx
+  docs/G1人形机器人行走项目汇报_Adaptive_SymVCAMP_v16_r2.pptx
 """
 from pathlib import Path
 from PIL import Image
@@ -21,7 +21,7 @@ from pptx.enum.shapes import MSO_SHAPE
 REPO = Path(r"D:\Projects\isaac-g1-amp-locomotion")
 TEMPLATE_PPTX = REPO / "docs" / "G1人形机器人行走项目汇报_Adaptive_SymVCAMP.pptx"
 FIG_DIR = REPO / "docs" / "figures"
-OUT_PPTX = REPO / "docs" / "G1人形机器人行走项目汇报_Adaptive_SymVCAMP_v16.pptx"
+OUT_PPTX = REPO / "docs" / "G1人形机器人行走项目汇报_Adaptive_SymVCAMP_v16_r2.pptx"
 
 # SJTU Palette
 CRIMSON = RGBColor(0x9E, 0x1B, 0x22)
@@ -325,7 +325,7 @@ def build_presentation():
     # Section 3 Divider (idx 10)
     s_div3 = prs.slides[10]
     replace_in_group_recursive(s_div3.shapes, "实验验证", "全 3 种子实证与后续规划")
-    set_divider_subtitle(s_div3, "25 Isaac / 24 MuJoCo 零样本验证 · Sim2Real 鸿沟压测 · 投稿评估")
+    set_divider_subtitle(s_div3, "消融与多随机种子协议 · 25 Isaac / 24 MuJoCo · Sim2Real 鸿沟压测")
 
     # Ending Slide (idx 17)
     s_end = prs.slides[17]
@@ -368,7 +368,12 @@ def build_presentation():
         ],
         bg=NAVY_BG, border=NAVY_BORDER, title_color=NAVY, title_pt=12.5, body_pt=10.8
     )
-    add_picture_fit(s4, FIG_DIR / "fig_lafan1_dataset.png", 6.80, 1.18, 5.98, 5.05)
+    add_banner(
+        s4, 6.80, 1.20, 5.98, 0.36,
+        "AMASS / ACCAD 动捕数据集 3D 骨架与速度分布可视化 (30 段 · 157.2 s)",
+        bg=NAVY_BG, border=NAVY_BORDER, color=NAVY, pt=10.2
+    )
+    add_picture_fit(s4, FIG_DIR / "fig_lafan1_dataset.png", 6.80, 1.62, 5.98, 4.58)
     add_banner(
         s4, 0.55, 6.38, 12.23, 0.44,
         "右图：AMASS/ACCAD 含 71.6% 前进/转向、19.7% 后退与仅 8.7% 慢速侧移 —— 偏斜样本直接诱发对称性与转向问题。",
@@ -487,10 +492,50 @@ def build_presentation():
     )
 
     # ==================================================================
-    # PART 03: Slides 11, 12, 13, 14, 15
+    # PART 03: Slides 11, 12, 13, 14, 15, 16
     # ==================================================================
-    # Slide 11: 3.1 Isaac Sim 仿真步态与全 3 种子表现
-    s11 = new_slide("3.1  Isaac Sim 仿真步态与盲路缘强推表现")
+    # Slide 11: 3.1 实验设计：消融矩阵与多随机种子协议
+    s_exp = new_slide("3.1  实验设计：消融矩阵与多随机种子协议")
+    add_styled_table(
+        s_exp, 0.55, 1.22, 12.23, 2.62,
+        headers=["消融层级", "对比实验组别", "控制变量与核心验证目标", "模型数"],
+        rows=[
+            ["① 平地 2×2 因子消融", "AMP-Base / Sym-AMP / VC-AMP / Sym-VCAMP", "严格解耦“速度条件化”与“状态–指令联合 Z₂ 镜像”各自及协同贡献", "4×3 = 12"],
+            ["② 盲地形静态权衡", "Fixed-λ ∈ {0.50, 0.65, 0.78}", "标定固定风格–任务权重下的自然度 vs 抗扰帕累托边界", "3×3 = 9"],
+            ["③ 动态门控与死区", "Adaptive v1 (未校准) vs Adaptive v2 (本文)", "验证 IMU 死区校准必要性 + 50 Hz 门控直探与 12 模型鸿沟压测", "1 + 3 = 4"],
+        ],
+        col_widths=[2.25, 3.95, 4.78, 1.25],
+        highlight_row=2,
+        font_pt=9.8
+    )
+    add_card(
+        s_exp, 0.55, 4.06, 5.98, 1.98,
+        "多随机种子选取与公平训练协议",
+        [
+            "全 8 组主实验独立训练 3 个固定种子 (seed = 42, 43, 44)，不挑最好种子",
+            "共 24 主模型 + 1 诊断 = 25 Isaac / 24 MuJoCo 完整闭环",
+            "相同预算：4096 并行环境、3000 迭代、零手工步态塑形惩罚"
+        ],
+        bg=NAVY_BG, border=NAVY_BORDER, title_color=NAVY, title_pt=12.2, body_pt=10.3
+    )
+    add_card(
+        s_exp, 6.80, 4.06, 5.98, 1.98,
+        "无偏指标与统计显著性规范",
+        [
+            "弃用自训判别器“开卷分”，统一用离线 LegAI / KS / 无偏 MMD² 评估",
+            "跨引擎零微调、零改 PD 直迁 MuJoCo，阻断单一物理引擎过拟合",
+            "统一报告总体标准差 (ddof=0) 与双侧 Welch t 检验（不假设方差齐性）"
+        ],
+        bg=GREEN_BG, border=GREEN_BORDER, title_color=GREEN, title_pt=12.2, body_pt=10.3
+    )
+    add_banner(
+        s_exp, 0.55, 6.26, 12.23, 0.48,
+        "单变量严格消融 + 全 3 种子统计检验，杜绝单次训练偶然性，确保 Isaac 与 MuJoCo 结论一致可复现。",
+        bg=CRIMSON_BG, border=CRIMSON, color=CRIMSON_DARK, pt=10.8
+    )
+
+    # Slide 12: 3.2 Isaac Sim 仿真步态与盲路缘强推表现
+    s11 = new_slide("3.2  Isaac Sim 仿真步态与盲路缘强推表现")
     add_picture_fit(s11, FIG_DIR / "fig0_visual_showcase.png", 0.48, 1.12, 12.36, 4.46)
     add_card(
         s11, 0.55, 5.70, 3.88, 1.08,
@@ -511,8 +556,8 @@ def build_presentation():
         bg=CRIMSON_BG, border=CRIMSON_BORDER, title_color=CRIMSON, title_pt=11.8, body_pt=10.2, bullet=""
     )
 
-    # Slide 12: 3.2 6 场景盲地形抗扰：全 25 模型帕累托突破
-    s12 = new_slide("3.2  6 场景盲地形抗扰：全 25 模型帕累托突破")
+    # Slide 13: 3.3 6 场景盲地形抗扰：全 25 模型帕累托突破
+    s12 = new_slide("3.3  6 场景盲地形抗扰：全 25 模型帕累托突破")
     add_picture_fit(s12, FIG_DIR / "fig4_adaptive_terrain_ablation.png", 0.44, 1.18, 7.62, 5.00)
     add_styled_table(
         s12, 8.16, 1.24, 4.66, 2.95,
@@ -544,8 +589,8 @@ def build_presentation():
         bg=CRIMSON_BG, border=CRIMSON, color=CRIMSON_DARK, pt=10.8
     )
 
-    # Slide 13: 3.3 零样本跨物理引擎：Isaac Lab → MuJoCo 全 24 模型
-    s13 = new_slide("3.3  零样本跨引擎迁移：Isaac Lab → MuJoCo (24 模型)")
+    # Slide 14: 3.4 零样本跨物理引擎：Isaac Lab → MuJoCo 全 24 模型
+    s13 = new_slide("3.4  零样本跨引擎迁移：Isaac Lab → MuJoCo (24 模型)")
     add_picture_fit(s13, FIG_DIR / "fig5_mujoco_sim2sim_showcase.png", 0.48, 1.12, 12.36, 2.38)
     add_styled_table(
         s13, 0.55, 3.66, 7.72, 2.48,
@@ -577,8 +622,8 @@ def build_presentation():
         bg=NAVY_BG, border=NAVY_BORDER, color=NAVY, pt=10.8
     )
 
-    # Slide 14: 3.4 MuJoCo 物理鸿沟压力测试
-    s14 = new_slide("3.4  MuJoCo 物理鸿沟压测：延迟 / 噪声 / 力矩衰减")
+    # Slide 15: 3.5 MuJoCo 物理鸿沟压力测试
+    s14 = new_slide("3.5  MuJoCo 物理鸿沟压测：延迟 / 噪声 / 力矩衰减")
     add_picture_fit(s14, FIG_DIR / "fig8_mujoco_sim2real_gap.png", 0.44, 1.14, 12.44, 4.98)
     add_banner(
         s14, 0.55, 6.26, 12.23, 0.52,
@@ -586,8 +631,8 @@ def build_presentation():
         bg=CRIMSON_BG, border=CRIMSON, color=CRIMSON_DARK, pt=10.8
     )
 
-    # Slide 15: 3.5 阶段成果、投稿评估与后续规划
-    s15 = new_slide("3.5  阶段成果、投稿评估与后续规划")
+    # Slide 16: 3.6 阶段成果、投稿评估与后续规划
+    s15 = new_slide("3.6  阶段成果、投稿评估与后续规划")
     add_card(
         s15, 0.55, 1.32, 3.88, 2.22,
         "核心实验闭环 (v16)",
@@ -637,7 +682,7 @@ def build_presentation():
         bg=GRAY_BG, border=NAVY_BORDER, color=NAVY, pt=11.0
     )
 
-    # Remove the 12 old content slides after adding all 10 new slides
+    # Remove the 12 old content slides after adding all 11 new slides
     for idx in sorted([3, 4, 5, 7, 8, 9, 11, 12, 13, 14, 15, 16], reverse=True):
         delete_slide(prs, idx)
 
@@ -645,12 +690,12 @@ def build_presentation():
     #   0: Cover, 1: TOC, 2: Div1, 3: Div2, 4: Div3, 5: Ending
     #   6: s4, 7: s5
     #   8: s7, 9: s8, 10: s9
-    #   11: s11, 12: s12, 13: s13, 14: s14, 15: s15
+    #   11: s_exp, 12: s11, 13: s12, 14: s13, 15: s14, 16: s15
     desired_order = [
         0, 1,
         2, 6, 7,
         3, 8, 9, 10,
-        4, 11, 12, 13, 14, 15,
+        4, 11, 12, 13, 14, 15, 16,
         5,
     ]
     reorder_slides(prs, desired_order)
