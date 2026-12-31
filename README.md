@@ -104,6 +104,19 @@ Weights trained in Isaac Lab (PhysX) are deployed **zero-shot** (no fine-tuning,
   <img src="docs/figures/fig6_mujoco_push_curves.png" width="96%" alt="MuJoCo Push-Strength, 8-Direction Polar Map, and Whole-Body Naturalness" />
 </p>
 
+### 3.4 50 Hz Gate Dynamics Probing & MuJoCo Sim2Real Gap Stress Suite
+
+- **Empirical Mean Weight $\bar{\lambda}$ & Turning Deadzone Audit** (`docs/data/gate_dynamics_summary.csv`): Probing the exact training-time gate formula across the mixed-terrain training distribution (256 envs × 550 steady steps/model) shows **`Adaptive v2` operates at $\bar{\lambda} = 0.5016 \pm 0.0003$** (`91.6% ± 1.0%` dormant; `>0.55`: `0.9%`, `≥0.70`: `0.2%`)—within `0.0016` of the tested 3-seed `Fixed-λ = 0.50` baseline, yet delivering `+11.1 pp` survival and `−28.5%` `KS_leg12`. During steady flat walking and 360° turning (`ωz = 0.5 rad/s`), `v2` remains `100.0%` and `99.9%` dormant (vs. `0.1%` / `0.0%` for over-sensitive `v1`), ruling out steady-state turning deadzone misfire.
+- **Zero-Shot MuJoCo Sim2Real Gap Stress Tests** (`docs/data/mujoco_sim2real_gap_stress.csv`, 12 terrain models): Across 15 s push-recovery sweeps (`±1.0 m/s`), **`Adaptive v2` (3-seed)** sustains `100.0%` survival for **0–30 ms actuator delay**, **0×–3× IMU/encoder Gaussian noise**, and **100%–80% motor torque scaling** (`86.7%` at 40 ms delay with the **lowest tracking MAE: `0.516 ± 0.067 m/s`** vs. `0.703` for `λ=0.65`; `93.3%` at 70% torque).
+
+<p align="center">
+  <img src="docs/figures/fig7_gate_dynamics.png" width="96%" alt="50 Hz Gate Dynamics Response and Dormancy Audit" />
+</p>
+
+<p align="center">
+  <img src="docs/figures/fig8_mujoco_sim2real_gap.png" width="96%" alt="MuJoCo Sim2Real Gap Stress Curves (Latency, Noise, Torque Derating)" />
+</p>
+
 ---
 
 ## 4. Repository Structure & Key Deliverables
