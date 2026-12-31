@@ -9,6 +9,8 @@
   - 英文 IEEE RA-L LaTeX：`paper_ral/main.tex`、`paper_ral/cover_letter.txt`、`paper_ral/figures/fig7_gate_dynamics.pdf`、`paper_ral/figures/fig8_mujoco_sim2real_gap.pdf`
   - Overleaf 压缩包：`docs/Adaptive_SymVCAMP_RAL_Overleaf.zip`（桌面副本：`D:\桌面\G1步态小论文\Adaptive_SymVCAMP_RAL_Overleaf_v16.zip`）
   - 中文 Markdown / Word（原生 OMML）：`docs/论文正文_Adaptive_SymVCAMP.md`、`docs/论文正文_Adaptive_SymVCAMP_v16.docx`（桌面副本：`D:\桌面\G1步态小论文\论文正文_Adaptive_SymVCAMP_v16.docx`）
+  - **组会汇报 PPT（16 页精简图文版 `v16`）**：`docs/G1人形机器人行走项目汇报_Adaptive_SymVCAMP_v16.pptx`（桌面副本：`D:\桌面\G1步态小论文\G1人形机器人行走项目汇报_Adaptive_SymVCAMP_v16.pptx`；原版 `.pptx` 保留未覆盖）
+  - **精选演示 Demo 合集（9 条编号视频 + 清单）**：`demo_showcase/`（清单：`demo_showcase/README_演示清单.md`）
 
 ## 2. 本轮 `v16` 关键新增权威数据
 - **`docs/data/gate_dynamics_summary.csv`（28 行）**：

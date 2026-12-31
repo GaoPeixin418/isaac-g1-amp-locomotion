@@ -27,6 +27,7 @@ data/motions/
 # 视频
 *.mp4
 !backup/videos/*.mp4
+demo_showcase/*.mp4
 *.webm
 
 # Hydra / 系统
