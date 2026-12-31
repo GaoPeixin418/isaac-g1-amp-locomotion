@@ -32,9 +32,17 @@ UPPER = [i for i in range(29) if i not in TRUE_LEG]
 
 MODELS = [
     ("AMP-Base-3000",         "amp_base_3000",           "amp_base_3000_sweep11",           "amp_base_3000"),
+    ("AMP-Base-3000 (s43)",   "amp_base_s43_3000",       "amp_base_s43_3000_sweep11",       "amp_base_s43_3000"),
+    ("AMP-Base-3000 (s44)",   "amp_base_s44_3000",       "amp_base_s44_3000_sweep11",       "amp_base_s44_3000"),
     ("Sym-AMP-3000",          "sym82d_3000_flat",        "sym82d_3000_sweep11",             "sym82d_3000"),
+    ("Sym-AMP-3000 (s43)",    "sym82d_s43_3000",         "sym82d_s43_3000_sweep11",         "sym82d_s43_3000"),
+    ("Sym-AMP-3000 (s44)",    "sym82d_s44_3000",         "sym82d_s44_3000_sweep11",         "sym82d_s44_3000"),
     ("VC-AMP-3000",           "cond82d_3000_flat",       "cond82d_3000_sweep11",            "cond82d_3000"),
+    ("VC-AMP-3000 (s43)",     "cond82d_s43_3000",        "cond82d_s43_3000_sweep11",        "cond82d_s43_3000"),
+    ("VC-AMP-3000 (s44)",     "cond82d_s44_3000",        "cond82d_s44_3000_sweep11",        "cond82d_s44_3000"),
     ("Sym-VCAMP-3000",        "symcamp_3000_flat",       "symcamp_3000_sweep11",            "symcamp_3000"),
+    ("Sym-VCAMP-3000 (s43)",  "symcamp_s43_3000",        "symcamp_s43_3000_sweep11",        "symcamp_s43_3000"),
+    ("Sym-VCAMP-3000 (s44)",  "symcamp_s44_3000",        "symcamp_s44_3000_sweep11",        "symcamp_s44_3000"),
     ("Fixed-lam-0.50 (s42)",  "fixedlam_v2_3000",        "fixedlam_v2_3000_sweep11",        "fixedlam_v2_3000"),
     ("Fixed-lam-0.50 (s43)",  "fixedlam_v2_s43_3000",    "fixedlam_v2_s43_3000_sweep11",    "fixedlam_v2_s43_3000"),
     ("Fixed-lam-0.50 (s44)",  "fixedlam050_s44_3000",    "fixedlam050_s44_3000_sweep11",    "fixedlam050_s44_3000"),

@@ -20,7 +20,7 @@ Training a 29-DOF humanoid robot (**Unitree G1**) with **Adversarial Motion Prio
 
 1. **Discriminator Mirror Bias (`−14.5%`)**: Even when the actor policy is regularized with mirror loss (single-step equivariance error only `5.97%`), an unconstrained AMP discriminator exhibits a **`−14.5%` reward bias** on exact left-right mirrors (`0.9273 → 0.7930`), continuously teaching the robot to limp.
 2. **Small-Sample Directional Starvation (`88.7%` turning asymmetry)**: Conditioning the discriminator directly on 3D velocity commands `c = (vx, vy, ωz)` without joint symmetry splits sparse turning clips unevenly, causing severe unilateral turning collapse; keeping actual base linear velocity in the discriminator state further causes a velocity-shortcut leak.
-3. **Style–Survival Trade-off on Blind Terrains**: Under mixed uneven terrains (4 cm curbs, 11.3° slopes, 5 cm rough gravel, μ=0.18 ice) and 3D pushes, a static task–style fusion weight `Fixed-λ` either suppresses emergency recovery strides (`λ = 0.50`: `70.5%` survival, `ice = 8.3%`) or degrades flat-ground human naturalness (`λ = 0.78`: `KS_leg12 = 0.288`, `MMD² = 0.1013`; `λ = 0.50`: `KS_leg12 = 0.325`, `MMD² = 0.1304`).
+3. **Style–Survival Trade-off on Blind Terrains**: Under mixed uneven terrains (4 cm curbs, 11.3° slopes, 5 cm rough gravel, μ=0.18 ice) and 3D pushes, a static task–style fusion weight `Fixed-λ` either suppresses emergency recovery strides (`λ = 0.50`: `70.8%±1.5%` survival, `ice = 15.3%`) or degrades flat-ground human naturalness (`λ = 0.65`: `KS_leg12 = 0.275±0.013`, `MMD² = 0.0911±0.007`; `λ = 0.78`: `KS_leg12 = 0.296±0.023`, `MMD² = 0.1028±0.012`; `λ = 0.50`: `KS_leg12 = 0.319±0.011`, `MMD² = 0.1106±0.007`).
 
 ---
 
@@ -52,21 +52,23 @@ Training a 29-DOF humanoid robot (**Unitree G1**) with **Adversarial Motion Prio
 
 All core ablations run for **3000 iterations** (4096 parallel envs) with **zero handcrafted gait-shaping penalties** (no symmetry/anti-hop penalty patches) and are evaluated under audited PhysX BFS leg indices.
 
-### 3.1 Flat-Ground 3000-Iter Ablation & 360° Turning Symmetry
+### 3.1 Flat-Ground 3000-Iter Ablation & 360° Turning Symmetry (Full 3-Seed × 4-Group)
 
-| Method (3000 iter, Flat) | Vel Cond | Joint $\mathbb{Z}_2$ Sym | Vel Corr $\rho$ ↑ | `LegAI` ↓ | `@1.0 KS_leg12` ↓ | `@1.0 MMD²` ↓ | 34s CCW/CW 360° Yaw (Gap ↓) | Fig-8 Net Yaw ↓ |
+| Method (3000 iter, Flat, 3-Seed) | Vel Cond | Joint $\mathbb{Z}_2$ Sym | Vel Corr $\rho$ ↑ | `LegAI` ↓ | `@1.0 KS_leg12` ↓ | `@1.0 MMD²` ↓ | 34s CCW/CW 360° Yaw (Gap ↓) | `|Fig-8|` Yaw ↓ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `AMP-Base` (Baseline) | ✗ | ✗ | 0.3714 | 11.45% | 0.326 | 0.0835 | $+484.6^\circ / -443.8^\circ$ (8.8%) | $+70.5^\circ$ |
-| `Sym-AMP` | ✗ | ✓ | 0.8941 | **4.26%** | 0.232 | 0.0473 | $+645.4^\circ / -676.5^\circ$ (4.7%) | $+8.2^\circ$ |
-| `VC-AMP` | ✓ | ✗ | 0.8679 | 9.31% | 0.256 | 0.0493 | $+719.0^\circ / -643.5^\circ$ (11.1%) | **`+0.4°`** |
-| **`Sym-VCAMP` (Ours)** | **✓** | **✓** | **0.8952** | 5.91% | **0.220** | **0.0280 (−66.5%)** | **`+793.3° / −783.7°` (1.2%)** | `−5.6°` |
+| `AMP-Base` (Baseline) | ✗ | ✗ | 0.5661 ± 0.3068 | 11.22 ± 0.65% | 0.261 ± 0.046 | 0.0495 ± 0.0242 | $+490.4^\circ / -578.7^\circ$ (23.1 ± 23.6%) | $25.9^\circ \pm 31.6^\circ$ |
+| `Sym-AMP` | ✗ | ✓ | 0.8931 ± 0.0010 | **4.91 ± 0.46%** | **0.221 ± 0.008** | 0.0414 ± 0.0046 | $+691.3^\circ / -716.9^\circ$ (3.8 ± 2.5%) | $7.0^\circ \pm 1.4^\circ$ |
+| `VC-AMP` | ✓ | ✗ | 0.8863 ± 0.0133 | 8.87 ± 0.53% | 0.245 ± 0.008 | 0.0458 ± 0.0039 | $+755.8^\circ / -673.8^\circ$ (11.5 ± 4.6%) | $5.3^\circ \pm 6.9^\circ$ |
+| **`Sym-VCAMP` (Ours)** | **✓** | **✓** | **0.9198 ± 0.0299** | 5.49 ± 0.52% | 0.227 ± 0.018 | **0.0289 ± 0.0041** (`p≤0.046` vs singles) | **`+767.9° / −757.2°` (1.8 ± 1.3%)** | **`2.8° ± 2.1°`** |
 
-### 3.2 6-Scenario Blind Terrain & 3D Push Benchmark (144 Envs, Full 3-Seed × 4-Group Audit)
+### 3.2 6-Scenario Blind Terrain & 3D Push Benchmark (144 Envs, Full 3-Seed × 8-Group Audit — 25 Isaac Models)
 
 | Method (3000 iter) | 6-Scen Survival ↑ | Flat-Push | Run-Push | Ice ($\mu=0.18$) | Rough ($\pm 4.5$ cm) | Slope ($11.3^\circ$) | Curbs ($\pm 3.8$ cm) | Flat `KS_leg12` ↓ | Flat `KS_all29` ↓ | Flat `MMD²` ↓ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `AMP-Base` (Flat Zero-Shot) | 58.3% | 83.3% | 16.7% | 4.2% | 91.7% | 83.3% | 70.8% | 0.326 | 0.322 | 0.0835 |
-| `Sym-VCAMP` (Flat Zero-Shot) | 58.3% | 62.5% | 29.2% | 0.0% | 95.8% | 83.3% | 79.2% | **0.220** | 0.260 | **0.0280** |
+| `AMP-Base` (Flat, 3-Seed) | 55.8% ± 3.6% | 69.4% | 25.0% | 1.4% | 86.1% | 77.8% | 75.0% | 0.261 ± 0.046 | 0.273 ± 0.035 | 0.0495 ± 0.024 |
+| `Sym-AMP` (Flat, 3-Seed) | 43.0% ± 7.6% | 52.8% | 30.6% | 1.4% | 58.3% | 62.5% | 52.8% | **0.221 ± 0.008** | 0.287 ± 0.017 | 0.0414 ± 0.005 |
+| `VC-AMP` (Flat, 3-Seed) | 59.0% ± 2.8% | 57.0% | 27.8% | 0.0% | 91.6% | 86.1% | 91.7% | 0.245 ± 0.008 | **0.260 ± 0.014** | 0.0458 ± 0.004 |
+| `Sym-VCAMP` (Flat, 3-Seed) | 58.1% ± 0.3% | 70.8% | 29.2% | 0.0% | 83.3% | 80.5% | 84.7% | 0.227 ± 0.018 | 0.264 ± 0.003 | **0.0289 ± 0.004** |
 | `Fixed-λ = 0.50` (3-Seed) | 70.8% ± 1.5% | **98.6%** | 50.0% | 15.3% | 94.4% | **98.6%** | 68.1% | 0.319 ± 0.011 | 0.362 ± 0.020 | 0.1106 ± 0.007 |
 | `Fixed-λ = 0.65` (3-Seed) | 81.9% ± 5.6% | 95.8% | 66.7% | 47.2% | 97.2% | 97.2% | 87.5% | 0.275 ± 0.013 | 0.337 ± 0.018 | 0.0911 ± 0.007 |
 | `Fixed-λ = 0.78` (3-Seed) | 82.4% ± 1.8% | 91.7% | 63.9% | 52.8% | 95.8% | 97.2% | 93.0% | 0.296 ± 0.023 | 0.366 ± 0.016 | 0.1028 ± 0.012 |
@@ -79,15 +81,17 @@ All core ablations run for **3000 iterations** (4096 parallel envs) with **zero 
   <img src="docs/figures/fig4_adaptive_terrain_ablation.png" width="96%" alt="Blind Terrain Survival and Pareto Frontier" />
 </p>
 
-### 3.3 Zero-Shot Cross-Engine Sim2Sim (Isaac Lab PhysX → MuJoCo, All 16 Models)
+### 3.3 Zero-Shot Cross-Engine Sim2Sim (Isaac Lab PhysX → MuJoCo, All 24 Primary Models)
 
 Weights trained in Isaac Lab (PhysX) are deployed **zero-shot** (no fine-tuning, no PD retuning) into the official Unitree G1 29-DOF MuJoCo model (`scene_29dof.xml`):
 
-| Zero-Shot Policy (Isaac → MuJoCo) | Flat `VelMAE` ↓ | `LegAI` ↓ | MuJoCo `KS_leg12` ↓ | Push `1.2 m/s` ↑ | Push `1.8 m/s` ↑ | Extreme `2.1 m/s` ↑ | Ice ($\mu=0.15$) ↑ |
+| Zero-Shot Policy (Isaac → MuJoCo, 3-Seed) | Flat `VelMAE` ↓ | `LegAI` ↓ | MuJoCo `KS_leg12` ↓ | Push `1.2 m/s` ↑ | Push `1.8 m/s` ↑ | Extreme `2.1 m/s` ↑ | Ice ($\mu=0.15$) ↑ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `AMP-Base` (Flat Baseline) | 0.113 m/s | 16.74% | 0.297 | **100.0%** | 60.0% | — | 50.0% |
-| `Sym-VCAMP` (Flat Baseline) | 0.075 m/s | 5.02% | **0.279** | 40.0% | 30.0% | 12.5% | **100.0%** |
-| `Fixed-λ = 0.50` (3-Seed) | 0.295 ± 0.021 | 2.77% | 0.388 ± 0.020 | 96.7% | 86.7% | 50.0% | **100.0%** |
+| `AMP-Base` (Flat Baseline) | 0.090 ± 0.020 | 16.73 ± 1.13% | **0.261 ± 0.031** | 70.0 ± 35.6% | 56.7 ± 4.7% | — | 76.7 ± 18.9% |
+| `Sym-AMP` (Flat) | 0.070 ± 0.013 | **1.53 ± 0.71%** | 0.286 ± 0.012 | 70.0 ± 21.6% | 50.0 ± 16.3% | — | 90.0 ± 14.1% |
+| `VC-AMP` (Flat) | **0.046 ± 0.005** | 5.26 ± 1.49% | 0.328 ± 0.006 | **83.3 ± 17.0%** | **70.0 ± 16.3%** | — | 93.3 ± 9.4% |
+| `Sym-VCAMP` (Flat Baseline) | 0.052 ± 0.016 | 3.19 ± 1.31% | 0.303 ± 0.033 | 73.3 ± 23.6% | 56.7 ± 20.5% | 12.5% (s42) | **100.0%** |
+| `Fixed-λ = 0.50` (3-Seed) | 0.295 ± 0.021 | 2.77% | 0.388 ± 0.020 | 96.7% | 86.7% | 50.0% (s42) | **100.0%** |
 | `Fixed-λ = 0.65` (3-Seed) | 0.153 ± 0.098 | **2.28%** | 0.349 ± 0.021 | **100.0%** | **90.0%** | — | **100.0%** |
 | `Fixed-λ = 0.78` (3-Seed) | 0.085 ± 0.042 | 5.27% | 0.370 ± 0.020 | **100.0%** | 73.3% | — | **100.0%** |
 | **`Adaptive Sym-VCAMP v2` (Ours, 3-Seed)** | **`0.073 ± 0.003`** | 2.74% | **`0.297 ± 0.012`** (`p=0.00093`) | **`100.0%`** | **`83.3% ± 4.7%`** | **`81.3% (+31.3 pp)`** | **`100.0%`** |

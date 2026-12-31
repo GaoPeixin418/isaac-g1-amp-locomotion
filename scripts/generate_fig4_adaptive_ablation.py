@@ -58,13 +58,13 @@ def main():
         mat = np.array([[float(m[n][k]) for k, _ in scens] for n in names])
         return mat.mean(axis=0), mat.std(axis=0)
 
-    v_flat, _ = arr_of(["Sym-VCAMP-3000"])
+    v_flat, e_flat = arr_of(["Sym-VCAMP-3000", "Sym-VCAMP-3000 (s43)", "Sym-VCAMP-3000 (s44)"])
     v_f50, e_f50 = arr_of(["Fixed-lam-0.50 (s42)", "Fixed-lam-0.50 (s43)", "Fixed-lam-0.50 (s44)"])
     v_f65, e_f65 = arr_of(["Fixed-lam-0.65 (s42)", "Fixed-lam-0.65 (s43)", "Fixed-lam-0.65 (s44)"])
     v_f78, e_f78 = arr_of(["Fixed-lam-0.78 (s42)", "Fixed-lam-0.78 (s43)", "Fixed-lam-0.78 (s44)"])
     v_adp, e_adp = arr_of(["Adaptive-v2 (s42)", "Adaptive-v2 (s43)", "Adaptive-v2 (s44)"])
 
-    ax1.bar(x - 1.6 * w, v_flat, w, label="Sym-VCAMP (Flat)", color="#94A3B8", edgecolor="#475569", lw=0.6)
+    ax1.bar(x - 1.6 * w, v_flat, w, yerr=e_flat, capsize=2, label="Sym-VCAMP (Flat, 3-seed)", color="#94A3B8", edgecolor="#475569", lw=0.6)
     ax1.bar(x - 0.6 * w, v_f50, w, yerr=e_f50, capsize=2, label="Fixed-λ=0.50 (3-seed)", color="#FBBF24", edgecolor="#B45309", lw=0.6)
     ax1.bar(x + 0.4 * w, v_f65, w, yerr=e_f65, capsize=2, label="Fixed-λ=0.65 (3-seed)", color="#FB923C", edgecolor="#C2410C", lw=0.6)
     ax1.bar(x + 1.4 * w, v_adp, w, yerr=e_adp, capsize=2.5, error_kw={"elinewidth": 1.0, "ecolor": "#065F46"},
@@ -110,19 +110,25 @@ def main():
     ax2.annotate("λ=0.65\n(3-seed)", xy=(f65_km, f65_sm), xytext=(-6, 20), textcoords="offset points", ha="center", fontsize=7.6, color="#92400E", fontweight="bold")
     ax2.annotate("λ=0.78\n(3-seed)", xy=(f78_km, f78_sm), xytext=(-26, 15), textcoords="offset points", ha="center", fontsize=7.6, color="#92400E", fontweight="bold")
 
-    # Other baselines
-    other_pts = [
-        ("AMP-Base", "AMP-Base-3000", "#DC2626", "v", (6, -12)),
-        ("Sym-AMP", "Sym-AMP-3000", "#64748B", "s", (6, -6)),
-        ("VC-AMP", "VC-AMP-3000", "#64748B", "^", (6, 4)),
-        ("Sym-VCAMP\n(Flat)", "Sym-VCAMP-3000", "#2563EB", "D", (8, -12)),
-        ("Adaptive v1\n(Sens.)", "Adaptive-v1 (Sens.)", "#7C3AED", "P", (8, -10)),
+    # Other baselines (flat 2x2 upgraded to 3-seed mean ± population std; v1 remains single diagnostic run)
+    flat_3seed_pts = [
+        ("AMP-Base\n(3-seed)", ["AMP-Base-3000", "AMP-Base-3000 (s43)", "AMP-Base-3000 (s44)"], "#DC2626", "v", (6, -18)),
+        ("Sym-AMP\n(3-seed)", ["Sym-AMP-3000", "Sym-AMP-3000 (s43)", "Sym-AMP-3000 (s44)"], "#64748B", "s", (6, -8)),
+        ("VC-AMP\n(3-seed)", ["VC-AMP-3000", "VC-AMP-3000 (s43)", "VC-AMP-3000 (s44)"], "#64748B", "^", (-46, 10)),
+        ("Sym-VCAMP\n(Flat, 3-seed)", ["Sym-VCAMP-3000", "Sym-VCAMP-3000 (s43)", "Sym-VCAMP-3000 (s44)"], "#2563EB", "D", (8, -22)),
     ]
-    for lbl, key, col, mk, off in other_pts:
-        ks, sv = float(m[key]["ks_leg12_10"]), float(m[key]["tb_mean"])
-        ax2.scatter(ks, sv, s=75, color=col, marker=mk, edgecolor="black", lw=0.6, zorder=4)
-        ax2.annotate(lbl, xy=(ks, sv), xytext=off, textcoords="offset points", fontsize=7.4, color=col,
+    for lbl, names, col, mk, off in flat_3seed_pts:
+        _, _, km_b, ke_b, sm_b, se_b = grp_xy(names)
+        ax2.errorbar(km_b, sm_b, xerr=ke_b, yerr=se_b, fmt=mk, markersize=6.8, color=col,
+                     markeredgecolor="black", markeredgewidth=0.6, ecolor=col, elinewidth=0.9,
+                     capsize=2.0, alpha=0.9, zorder=4)
+        ax2.annotate(lbl, xy=(km_b, sm_b), xytext=off, textcoords="offset points", fontsize=7.0, color=col,
                      fontweight="bold" if "Sym-VCAMP" in lbl or "AMP-Base" in lbl else "normal")
+
+    # Adaptive v1 (single diagnostic run)
+    ks_v1, sv_v1 = float(m["Adaptive-v1 (Sens.)"]["ks_leg12_10"]), float(m["Adaptive-v1 (Sens.)"]["tb_mean"])
+    ax2.scatter(ks_v1, sv_v1, s=75, color="#7C3AED", marker="P", edgecolor="black", lw=0.6, zorder=4)
+    ax2.annotate("Adaptive v1\n(Sens.)", xy=(ks_v1, sv_v1), xytext=(8, -10), textcoords="offset points", fontsize=7.2, color="#7C3AED")
 
     # Adaptive v2 (3 individual seeds + mean)
     adp_names = ["Adaptive-v2 (s42)", "Adaptive-v2 (s43)", "Adaptive-v2 (s44)"]

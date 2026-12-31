@@ -303,9 +303,17 @@ def main():
     model = mujoco.MjModel.from_xml_path(XML_PATH)
     specs = [
         ("AMP-Base-3000 (Flat)", "backup/checkpoints/amp_base_s42_3000/model_2999.pt"),
+        ("AMP-Base-3000 (Flat, s43)", "backup/checkpoints/amp_base_s43_3000/model_2999.pt"),
+        ("AMP-Base-3000 (Flat, s44)", "backup/checkpoints/amp_base_s44_3000/model_2999.pt"),
         ("Sym-82D-3000 (Flat)", "backup/checkpoints/sym82d_s42_3000/model_2999.pt"),
+        ("Sym-82D-3000 (Flat, s43)", "backup/checkpoints/sym82d_s43_3000/model_2999.pt"),
+        ("Sym-82D-3000 (Flat, s44)", "backup/checkpoints/sym82d_s44_3000/model_2999.pt"),
         ("Cond-82D-3000 (Flat)", "backup/checkpoints/cond82d_s42_3000/model_2999.pt"),
+        ("Cond-82D-3000 (Flat, s43)", "backup/checkpoints/cond82d_s43_3000/model_2999.pt"),
+        ("Cond-82D-3000 (Flat, s44)", "backup/checkpoints/cond82d_s44_3000/model_2999.pt"),
         ("Sym-VCAMP-3000 (Flat)", "backup/checkpoints/symcamp_s42_3000/model_2999.pt"),
+        ("Sym-VCAMP-3000 (Flat, s43)", "backup/checkpoints/symcamp_s43_3000/model_2999.pt"),
+        ("Sym-VCAMP-3000 (Flat, s44)", "backup/checkpoints/symcamp_s44_3000/model_2999.pt"),
         ("Fixed-lam 0.50 Terrain v2 (s42)", "backup/checkpoints/fixedlam_v2_s42_3000/model_2999.pt"),
         ("Fixed-lam 0.50 Terrain v2 (s43)", "backup/checkpoints/fixedlam_v2_s43_3000/model_2999.pt"),
         ("Fixed-lam 0.50 Terrain v2 (s44)", "backup/checkpoints/fixed_lam050_s44_3000/model_2999.pt"),
